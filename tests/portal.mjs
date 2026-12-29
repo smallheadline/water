@@ -1,0 +1,789 @@
+// Local-only production browser tests. No Supabase credentials or remote accounts.
+import { createServer } from "node:http";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { chromium, expect } from "@playwright/test";
+import sharp from "sharp";
+let stored = false,
+  received = false,
+  uploadAttempts = 0;
+const sample = await sharp({
+  create: { width: 30, height: 20, channels: 3, background: "blue" },
+})
+  .withMetadata()
+  .jpeg()
+  .toBuffer();
+const key = "sb_publishable_local_fixture";
+const secret = "sb_secret_" + crypto.randomUUID();
+let ticket,
+  expectedBytes = 0,
+  sealed = false;
+let limited = false;
+let publicFixture = false;
+const inspectionID = crypto.randomUUID(),
+  locationID = crypto.randomUUID();
+const photoURL = "/api/admin/evidence/" + inspectionID + "/1";
+const inspection = {
+  id: inspectionID,
+  kind: "fountain",
+  name: "TEST ONLY",
+  address: "Isolated test",
+  status: "pending",
+  operational_status: "working",
+  latitude: 0.0001,
+  longitude: 0.0001,
+  measured_latitude: 0,
+  measured_longitude: 0,
+  measured_accuracy_m: 7.5,
+  photo_count: 1,
+  potable_water_confirmed: true,
+  free_without_purchase: true,
+  created_at: new Date().toISOString(),
+};
+let adminReads = 0,
+  adminWrites = 0;
+const profile = {
+  id: crypto.randomUUID(),
+  email_confirmed_at: new Date().toISOString(),
+  user_metadata: { role: "admin" },
+};
+let role = "volunteer",
+  active = "",
+  publicReads = 0,
+  logoutCalls = 0;
+const mock = createServer(async (req, res) => {
+  const send = (value, status = 200) => {
+    res.writeHead(status, { "Content-Type": "application/json" });
+    res.end(JSON.stringify(value));
+  };
+  const privileged = req.headers.apikey === secret;
+  if (req.headers.apikey !== key && !privileged) return send({}, 401);
+  if (privileged) {
+    if (
+      req.method === "GET" &&
+      req.url ===
+        "/storage/v1/object/field-evidence/" +
+          profile.id +
+          "/" +
+          ticket +
+          ".jpg"
+    ) {
+      adminReads++;
+      res.writeHead(200, { "Content-Type": "image/jpeg" });
+      return res.end(sample);
+    }
+    if (req.url.startsWith("/rest/v1/rpc/")) {
+      let body = "";
+      for await (const chunk of req) body += chunk;
+      const args = JSON.parse(body);
+      if (!role || args.p_actor !== profile.id || args.p_id !== ticket)
+        return send({}, 403);
+      if (req.url.endsWith("/reserve_field_photo")) {
+        expectedBytes = args.p_bytes;
+        return send(profile.id + "/" + ticket + ".jpg");
+      }
+      if (
+        req.url.endsWith("/seal_inspection_photo") &&
+        stored &&
+        /^[a-f0-9]{64}$/.test(args.p_digest)
+      ) {
+        sealed = true;
+        return send(true);
+      }
+    }
+    if (
+      req.url !==
+      "/storage/v1/object/field-evidence/" + profile.id + "/" + ticket + ".jpg"
+    )
+      return send({}, 403);
+    uploadAttempts++;
+    if (uploadAttempts === 1)
+      return send({ message: "simulated failure" }, 400);
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    const bytes = Buffer.concat(chunks);
+    const meta = await sharp(bytes).metadata();
+    stored =
+      !!role &&
+      expectedBytes === bytes.length &&
+      !meta.exif &&
+      meta.format === "jpeg" &&
+      req.headers["x-upsert"] === "false";
+    return send({ Key: "private" });
+  }
+  if (req.url.startsWith("/rest/v1/water_locations")) {
+    const fields =
+      new URL(req.url, "http://localhost").searchParams
+        .get("select")
+        ?.split(",") ?? [];
+    if (
+      fields.some((name) =>
+        [
+          "verified_by",
+          "photo_paths",
+          "admin_actor",
+          "admin_notes",
+          "geographic_review",
+        ].includes(name),
+      )
+    )
+      return send({ code: "42501", message: "Denied" }, 403);
+    if (
+      req.headers.authorization &&
+      req.headers.authorization !== "Bearer " + key
+    )
+      return send({}, 403);
+    publicReads++;
+    if (publicFixture) {
+      const filter = new URL(req.url, "http://localhost").searchParams.get(
+        "id",
+      );
+      if (!filter || filter === "eq." + locationID)
+        return send([
+          {
+            id: locationID,
+            kind: "business",
+            name: "Isolated <Test>",
+            address: "Fixture address",
+            access_instructions: "Fixture instructions",
+            accessibility: "Test access",
+            operating_hours: "Original text",
+            operational_status: "broken",
+            latitude: 0,
+            longitude: 0,
+            gps_accuracy_m: 2,
+            potable_water_confirmed: true,
+            free_without_purchase: true,
+            reinspection_interval_days: 90,
+            verified_at: inspection.created_at,
+            review_notes: "PRIVATE FIXTURE",
+          },
+        ]);
+    }
+    return send([]);
+  }
+  const unauthorized = () =>
+    send({ message: "invalid", code: "invalid_credentials" }, 400);
+  if (req.url === "/rest/v1/rpc/report_problem") {
+    let body = "";
+    for await (const part of req) body += part;
+    const args = JSON.parse(body);
+    if (
+      args.p_site !== locationID ||
+      args.p_issue !==
+        (publicFixture ? "Water unavailable" : "Broken fountain") ||
+      Object.keys(args).length !== 2
+    )
+      return send({}, 400);
+    return send(null);
+  }
+  if (req.url === "/rest/v1/rpc/water_impact")
+    return send({
+      sources: 0,
+      working: 0,
+      broken: 0,
+      seasonal: 0,
+      unknown: 0,
+      overdue: 0,
+      visits: 0,
+      contributors: 0,
+      fountains: 0,
+      businesses: 0,
+    });
+  if (
+    req.url.startsWith("/rest/v1/") &&
+    req.headers.authorization !== "Bearer " + active
+  )
+    return send({ code: "42501", message: "Denied" }, 403);
+  if (req.url.startsWith("/auth/v1/token?grant_type=password")) {
+    let body = "";
+    for await (const part of req) body += part;
+    if (JSON.parse(body).password !== "local-test-only") return unauthorized();
+    active = [
+      "header",
+      { sub: profile.id, exp: Math.floor(Date.now() / 1000) + 3600 },
+      crypto.randomUUID(),
+    ]
+      .map((v) => Buffer.from(JSON.stringify(v)).toString("base64url"))
+      .join(".");
+    return send({
+      access_token: active,
+      refresh_token: crypto.randomUUID(),
+      expires_in: 3600,
+      token_type: "bearer",
+      user: profile,
+    });
+  }
+  if (!active || req.headers.authorization !== "Bearer " + active)
+    return unauthorized();
+  if (req.url === "/auth/v1/user") return send(profile);
+  if (req.url === "/rest/v1/rpc/volunteer_summary" && role)
+    return send({
+      username: "Isolated",
+      avatar: "drop",
+      chosen: true,
+      listed: true,
+      since: inspection.created_at,
+      rank: 1,
+      pending: 0,
+      accepted: 1,
+      rejected: 0,
+      completed: 0,
+      milestones: ["business"],
+      history: [],
+      board: [
+        {
+          username: "Isolated",
+          me: true,
+          avatar: "drop",
+          rank: 1,
+          units: 2,
+          businesses: 1,
+          fountains: 0,
+          visits: 0,
+        },
+      ],
+    });
+  if (req.url === "/rest/v1/rpc/save_profile" && role) return send(null);
+  if (req.url === "/rest/v1/rpc/admin_engagement" && role === "admin")
+    return send({
+      members: [],
+      ledger: [],
+      reports: [],
+      schedule: [],
+      impact: {
+        sources: 0,
+        working: 0,
+        broken: 0,
+        seasonal: 0,
+        unknown: 0,
+        overdue: 0,
+        fountains: 0,
+        businesses: 0,
+        visits: 0,
+        contributors: 0,
+      },
+    });
+  if (req.url.startsWith("/rest/v1/rpc/admin_")) {
+    if (role !== "admin") return send({}, 403);
+    let body = "";
+    for await (const c of req) body += c;
+    const args = JSON.parse(body);
+    if (req.url.endsWith("admin_dashboard"))
+      return send({
+        counts: {
+          all: 1,
+          pending: 1,
+          accepted: 0,
+          rejected: 0,
+          published: 0,
+          locations: 0,
+          broken: 0,
+          seasonal: 0,
+          overdue: 0,
+          suspended: 0,
+        },
+        items: [inspection],
+      });
+    if (req.url.endsWith("admin_photo"))
+      return send(
+        args.p_slot === 1 && args.p_id === inspectionID
+          ? profile.id + "/" + ticket + ".jpg"
+          : null,
+      );
+    if (req.url.endsWith("admin_detail"))
+      return send(
+        args.p_managed
+          ? {
+              ...inspection,
+              id: locationID,
+              revision: 1,
+              is_public: true,
+              status: "approved",
+              history: [],
+              source_inspection: inspectionID,
+              reinspection_interval_days: 90,
+            }
+          : adminWrites
+            ? {
+                ...inspection,
+                reinspection_of: locationID,
+                target: {
+                  revision: 1,
+                  name: "TEST",
+                  address: "TEST",
+                  status: "approved",
+                },
+              }
+            : inspection,
+      );
+    if (
+      req.url.endsWith("admin_review") &&
+      args.p_input.confirmed &&
+      args.p_input.method &&
+      args.p_input.geography &&
+      (args.p_action === "approve" ||
+        (args.p_action === "reinspect" &&
+          args.p_input.potable &&
+          args.p_input.free &&
+          args.p_input.fresh_photo &&
+          args.p_input.operational_status === "working" &&
+          args.p_input.revision === "1"))
+    ) {
+      adminWrites++;
+      return send(locationID);
+    }
+    return send({}, 400);
+  }
+  if (req.url === "/rest/v1/rpc/begin_field_photo") {
+    if (limited) return send({ code: "PT429" }, 429);
+    ticket = crypto.randomUUID();
+    return send(ticket);
+  }
+  if (req.url.startsWith("/rest/v1/submissions")) {
+    if (req.method === "POST") {
+      let body = "";
+      for await (const c of req) body += c;
+      const fields = JSON.parse(body);
+      received =
+        stored &&
+        sealed &&
+        fields.measured_accuracy_m === 7.5 &&
+        fields.latitude !== fields.measured_latitude &&
+        !("status" in fields) &&
+        !("submitted_by" in fields) &&
+        fields.photo_paths.length === 1 &&
+        fields.photo_paths[0].startsWith(profile.id + "/");
+      return send(null, 201);
+    }
+    return send([]);
+  }
+  if (req.url.startsWith("/rest/v1/portal_roles?"))
+    return send(role ? [{ role }] : []);
+  if (req.url === "/auth/v1/logout?scope=local") {
+    active = "";
+    logoutCalls++;
+    return send({}, 204);
+  }
+  send({}, 404);
+});
+mock.listen(0, "127.0.0.1");
+await once(mock, "listening");
+const origin = "http://127.0.0.1:32781";
+const child = spawn(
+  process.execPath,
+  [
+    "node_modules/next/dist/bin/next",
+    "start",
+    "-H",
+    "127.0.0.1",
+    "-p",
+    "32781",
+  ],
+  {
+    windowsHide: true,
+    stdio: "inherit",
+    env: {
+      ...process.env,
+      NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:" + mock.address().port,
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: key,
+      SUPABASE_EVIDENCE_SECRET_KEY: secret,
+    },
+  },
+);
+let browser;
+try {
+  await expect
+    .poll(
+      async () => {
+        if (child.exitCode !== null) return false;
+        try {
+          return (await fetch(origin + "/api/locations")).ok && publicReads > 0;
+        } catch {
+          return false;
+        }
+      },
+      { timeout: 12000 },
+    )
+    .toBe(true);
+  browser = await chromium.launch({ channel: "chrome" });
+  const context = await browser.newContext({
+    baseURL: origin,
+    viewport: { width: 360, height: 780 },
+  });
+  const page = await context.newPage();
+  const visit = async (path, expected) => {
+    await page.goto(path);
+    await expect(page).toHaveURL(origin + expected);
+  };
+  const signIn = async (password = "local-test-only") => {
+    await page.getByLabel("Email address").fill("test@example.invalid");
+    await page.getByLabel("Password").fill(password);
+    await page.getByRole("button", { name: "Sign in" }).click();
+  };
+  if (process.argv.includes("--isolated-suite")) {
+    publicFixture = true;
+    const { distribution } = await import("./distribution.mjs");
+    await distribution(browser, origin, locationID, () => {
+      publicFixture = false;
+    });
+  }
+  await visit("/admin", "/login");
+  expect((await page.request.get(photoURL)).status()).toBe(404);
+  await visit("/volunteer", "/login");
+  await visit("/volunteer/collect", "/login");
+  await visit("/volunteer/submissions", "/login");
+  for (const path of [
+    "/volunteer/profile",
+    "/volunteer/leaderboard",
+    "/volunteer/fieldwork",
+    "/admin/engagement",
+  ])
+    await visit(path, "/login");
+  const blocked = async () => {
+    for (const path of ["/api/field", "/api/field/photo"]) {
+      const response = await page.request.post(path, {
+        headers: {
+          Origin: origin,
+          "X-Field-Request": "inspection",
+          "X-Field-User": profile.id,
+        },
+        data: "{}",
+      });
+      expect(response.status()).toBe(403);
+    }
+  };
+  await blocked();
+  // Hold the response so even a fast local server exercises the pending state.
+  let resumeLogin;
+  const loginGate = new Promise((resolve) => {
+    resumeLogin = resolve;
+  });
+  await page.route(
+    "**/login",
+    async (route) => {
+      await loginGate;
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  await signIn("invalid");
+  try {
+    await expect(
+      page.getByRole("button", { name: "Signing in…" }),
+    ).toBeDisabled();
+  } finally {
+    resumeLogin();
+  }
+  await expect(page).toHaveURL(origin + "/login?status=failed");
+  await expect(page.getByRole("button", { name: "Sign in" })).toBeEnabled();
+  await expect(page.getByText(/Sign-in failed/)).toBeVisible();
+  await page.reload();
+  await signIn();
+  await expect(page).toHaveURL(origin + "/volunteer");
+  await expect(page.getByText(/Latest · Community Builder/)).toBeVisible();
+  for (const path of [
+    "/volunteer/profile",
+    "/volunteer/leaderboard?period=week",
+    "/volunteer/fieldwork",
+  ]) {
+    await visit(path, path);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    if (path.includes("leaderboard"))
+      await expect(page.getByText("Isolated (you)")).toBeVisible();
+    if (path.includes("profile")) {
+      await page.getByRole("button", { name: "Save profile" }).click();
+      await expect(page.getByText("Profile saved.")).toBeVisible();
+    }
+  }
+  await visit("/admin/engagement", "/volunteer");
+  const cookie = (await page.context().cookies()).find(
+    (c) => c.name === "__Host-fssp-session",
+  );
+  expect(cookie.httpOnly && cookie.secure && cookie.sameSite === "Lax").toBe(
+    true,
+  );
+  await visit("/admin", "/volunteer");
+  await visit("/admin/inspection/" + inspectionID, "/volunteer");
+  expect((await page.request.get(photoURL)).status()).toBe(404);
+  expect(adminReads).toBe(0);
+  const uploadProbe = (data) =>
+    page.request.post("/api/field/photo", {
+      headers: {
+        Origin: origin,
+        "Content-Type": "image/jpeg",
+        "X-Field-Request": "inspection",
+        "X-Field-User": profile.id,
+      },
+      data,
+    });
+  expect((await uploadProbe(Buffer.from("invalid"))).status()).toBe(422);
+  limited = true;
+  expect((await uploadProbe(sample)).status()).toBe(429);
+  limited = false;
+  expect(uploadAttempts).toBe(0);
+  // Simulated device and opaque form tokens. No real location, account or persisted row.
+  await page.context().grantPermissions(["geolocation"]);
+  await page
+    .context()
+    .setGeolocation({ latitude: 35.375, longitude: -94.4205, accuracy: 7.5 });
+  await page.route("https://tile.openstreetmap.org/**", (route) =>
+    route.fulfill({ contentType: "image/jpeg", body: sample }),
+  );
+  await visit("/volunteer/collect", "/volunteer/collect");
+  const button = (name) =>
+    page.getByRole("button", { name, exact: true }).click({ timeout: 5000 });
+  await page.getByLabel("Source type").selectOption("business");
+  await expect(page.getByText(/representative confirmed/)).toBeVisible();
+  await page.getByLabel("Source type").selectOption("fountain");
+  await button("Capture GPS");
+  await expect(page.getByText(/Accuracy ±7.5/)).toBeVisible();
+  await button("Measure again");
+  await expect(page.getByText("Measure again")).toBeVisible();
+  const marker = page.locator('[aria-label^="Site pin"]');
+  await expect(marker).toBeVisible();
+  await marker.press("ArrowUp");
+  await button("Reset pin to GPS");
+  await expect(marker).toBeVisible();
+  await marker.press("ArrowDown");
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  for (const name of [
+    "name",
+    "address",
+    "access_instructions",
+    "operating_hours",
+    "accessibility",
+  ])
+    await page.locator('[name="' + name + '"]').fill(crypto.randomUUID());
+  await page.getByLabel("Choose from device").setInputFiles({
+    name: "image.jpg",
+    mimeType: "image/jpeg",
+    buffer: sample,
+  });
+  await button("Submit for review");
+  await expect(page.getByText(/Photo upload failed/)).toBeVisible();
+  await button("Submit for review");
+  await expect(page).toHaveURL(origin + "/volunteer/submissions?saved=yes");
+  expect(received).toBe(true);
+  console.log(
+    "Passed private field guards, mobile GPS, adjustable pin, upload failure, retry and inspection request.",
+  );
+  const before = publicReads;
+  await visit("/", "/");
+  await expect(page.getByText("No verified locations yet")).toBeVisible();
+  expect(publicReads).toBeGreaterThan(before);
+  await page.route(
+    "**/api/locations",
+    (r) =>
+      r.fulfill({
+        json: [
+          {
+            id: locationID,
+            kind: "fountain",
+            name: "Isolated record",
+            address: "TEST ONLY",
+            directions: "TEST ACCESS",
+            fieldVerified: true,
+            freeWithoutPurchase: true,
+            potableWaterConfirmed: true,
+            operationalStatus: "working",
+            coordinates: [0, 0],
+            verifiedAt: inspection.created_at,
+          },
+        ],
+      }),
+    { times: 1 },
+  );
+  await page.reload();
+  await page.locator(".site-row").click();
+  await expect(page.getByText("TEST ACCESS", { exact: false })).toBeVisible();
+  const link = page.getByRole("link", { name: /Walking directions/ });
+  await expect(link).toHaveAttribute(
+    "href",
+    "https://www.google.com/maps/dir/?api=1&travelmode=walking&destination=0,0",
+  );
+  await page.getByText("Report a problem").click();
+  await button("Send report");
+  await expect(page.getByText(/report is awaiting review/)).toBeVisible();
+  role = null;
+  await blocked();
+  await visit("/volunteer/submissions", "/login");
+  await visit("/volunteer", "/login");
+  await signIn();
+  await expect(page).toHaveURL(origin + "/login?status=failed");
+  await expect(page.getByText(/Sign-in failed/)).toBeVisible();
+  await page.reload();
+  role = "admin";
+  await signIn();
+  await expect(page).toHaveURL(origin + "/admin");
+  await visit("/admin/engagement", "/admin/engagement");
+  const csv = await page.request.get("/admin/engagement/export");
+  expect(await csv.text()).toContain("Currently verified,0");
+  await visit("/admin", "/admin");
+  await expect(
+    page.getByRole("heading", { name: "Water access overview" }),
+  ).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await page.route("https://tile.openstreetmap.org/**", (route) =>
+    route.fulfill({ contentType: "image/jpeg", body: sample }),
+  );
+  let resumeReview;
+  const reviewGate = new Promise((resolve) => {
+    resumeReview = resolve;
+  });
+  await page.route(
+    "**/admin/inspection/*",
+    async (route) => {
+      await reviewGate;
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  // Start observing before Chrome begins waiting for the next document.
+  const feedback = page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        const observer = new MutationObserver(() => {
+          const indicator = document.querySelector(".navigation-feedback");
+          if (indicator?.getBoundingClientRect().height) {
+            observer.disconnect();
+            resolve(indicator.textContent);
+          }
+        });
+        observer.observe(document.body, { childList: true, subtree: true });
+        setTimeout(() => resolve(null), 5000);
+      }),
+  );
+  const opening = page.locator(".queue-row").click();
+  try {
+    expect(await feedback).toBe("Loading page…");
+  } finally {
+    resumeReview();
+    await opening;
+  }
+  await expect(page.getByText("Loading page…")).toHaveCount(0);
+  await expect(page.locator(".board img")).toHaveJSProperty("naturalWidth", 30);
+  const response = await page.request.get(photoURL);
+  expect(response.headers()["cache-control"]).toContain("no-store");
+  expect((await page.request.get(photoURL.replace(/1$/, "2"))).status()).toBe(
+    404,
+  );
+  expect((await page.content()).includes(ticket + ".jpg")).toBe(false);
+  expect((await page.content()).includes(secret)).toBe(false);
+  await expect(page.locator(".maplibregl-marker")).toHaveCount(3);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await page.locator('[name="method"]').fill("Isolated measurement");
+  await page.locator('[name="notes"]').fill("Isolated browser test");
+  await page.locator('[name="geography"]').fill("Isolated boundary test");
+  await page.locator('[name="confirmed"]').check();
+  await button("Approve and publish");
+  await expect(page).toHaveURL(
+    origin + "/admin/location/" + locationID + "?done=approve",
+  );
+  expect(adminWrites).toBe(1);
+  await expect(page.locator('[name="days"]')).toHaveAttribute("max", "90");
+  await page.getByText("Start a new field reinspection").click();
+  await expect(
+    page.getByRole("heading", { name: "Field reinspection" }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Source type")).toBeDisabled();
+  await page.goto("/admin/inspection/" + inspectionID);
+  await expect(
+    page.getByRole("button", { name: "Accept reinspection" }),
+  ).toBeEnabled();
+  await page.locator('[name="method"]').fill("Isolated measurement");
+  await page.locator('[name="notes"]').fill("Test renewal");
+  await page.locator('[name="geography"]').fill("Test area");
+  await page.locator('[name="operational_status"]').selectOption("working");
+  for (const field of ["potable", "free", "fresh_photo", "confirmed"]) {
+    const checkbox = page.locator('[name="' + field + '"]');
+    await expect(checkbox).not.toBeChecked();
+    await checkbox.check();
+  }
+  await button("Accept reinspection");
+  await expect(page).toHaveURL(
+    origin + "/admin/location/" + locationID + "?done=reinspect",
+  );
+  expect(adminWrites).toBe(2);
+  role = "volunteer";
+  expect((await page.request.get(photoURL)).status()).toBe(404);
+  await visit("/admin/location/" + locationID, "/volunteer");
+  role = "admin";
+  console.log(
+    "Dashboard, session-only photo stream, mobile review, approval and demotion passed.",
+  );
+  await visit("/volunteer", "/volunteer");
+  const other = await page.context().newPage();
+  const protectedPage = await other.goto(origin + "/admin");
+  expect(protectedPage.headers()["x-robots-tag"]).toContain("noindex");
+  expect(protectedPage.headers()["cache-control"]).toContain("no-store");
+  await expect(other.getByText("Water access overview")).toBeVisible();
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page).toHaveURL(origin + "/login?status=out");
+  await expect(other).toHaveURL(origin + "/login");
+  await other.close();
+  expect(active).toBe("");
+  expect(logoutCalls).toBeGreaterThan(0);
+  expect(
+    (await page.context().cookies()).some((c) => c.name === cookie.name),
+  ).toBe(false);
+  await page.context().addCookies([cookie]);
+  await visit("/admin", "/login");
+  console.log(
+    "Passed anonymous guards, failed login, role isolation, public map, revocation, admin access, secure cookies, logout and invalid sessions.",
+  );
+  if (process.argv.includes("--isolated-suite")) {
+    const cached = await page.evaluate(async () => {
+      const entries = [];
+      for (const key of await caches.keys()) {
+        for (const request of await (await caches.open(key)).keys()) {
+          entries.push(new URL(request.url).pathname);
+        }
+      }
+      return entries;
+    });
+    expect(cached).toContain("/offline.html");
+    expect(cached).toContain("/offline-directory.json");
+    for (const path of cached)
+      expect(path).toMatch(
+        /^\/(offline\.(html|js|css)|manifest\.webmanifest|icons\/[a-z]+-\d+\.png|offline-directory\.json)$/,
+      );
+    for (const script of ["tests/map.mjs", "tests/pwa.mjs", "tests/live.mjs"]) {
+      const test = spawn(process.execPath, [script], {
+        windowsHide: true,
+        stdio: "inherit",
+        env: {
+          ...process.env,
+          BASE_URL: origin,
+          ISOLATED_MAP: "1",
+          NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:" + mock.address().port,
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: key,
+          SUPABASE_EVIDENCE_SECRET_KEY: "",
+        },
+      });
+      const [status] = await once(test, "exit");
+      expect(status).toBe(0);
+    }
+  }
+} finally {
+  await browser?.close();
+  child.kill();
+  mock.closeAllConnections();
+  mock.close();
+}

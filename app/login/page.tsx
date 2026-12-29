@@ -1,0 +1,57 @@
+import { login, logout } from "./actions";
+import { AccessCard } from "../portal";
+import { SessionButton } from "../feedback";
+import { roleFor, sessionToken } from "../../lib/session";
+import { redirect } from "next/navigation";
+import { SignOutNotice } from "../private-guard";
+export const metadata = { robots: { index: false, follow: false } };
+
+export default async function Login({
+  searchParams,
+}: {
+  searchParams: Promise<{ status?: string }>;
+}) {
+  const token = await sessionToken();
+  const role = await roleFor(token);
+  if (role) redirect(role === "admin" ? "/admin" : "/volunteer");
+  const { status } = await searchParams;
+  return (
+    <AccessCard title="Volunteer sign in">
+      {(status === "out" || status === "local") && <SignOutNotice />}
+      <p>Use your FSSP volunteer or administrator account.</p>
+      {status === "failed" && (
+        <p role="alert">
+          Sign-in failed. Check your credentials or ask FSSP to confirm your
+          access.
+        </p>
+      )}
+      {status === "out" && <p role="status">You’re signed out.</p>}
+      {status === "local" && (
+        <p role="alert">
+          Signed out on this device. We couldn’t confirm server sign-out.
+        </p>
+      )}
+      <form action={login} className="grid gap-4">
+        <label>
+          Email address
+          <input name="email" type="email" autoComplete="email" required />
+        </label>
+        <label>
+          Password
+          <input
+            name="password"
+            type="password"
+            autoComplete="current-password"
+            required
+          />
+        </label>
+        <SessionButton signingIn>Sign in</SessionButton>
+      </form>
+      {token && (
+        <form action={logout}>
+          <SessionButton>Sign out of previous session</SessionButton>
+        </form>
+      )}
+    </AccessCard>
+  );
+}

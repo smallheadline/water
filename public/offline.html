@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#075acb" />
+    <meta name="robots" content="noindex" />
+    <title>Saved water directory | Fort Smith Water Access</title>
+    <link rel="icon" href="/icons/water-192.png" />
+    <link rel="stylesheet" href="/offline.css" />
+    <script defer src="/offline.js"></script>
+  </head>
+  <body>
+    <header>
+      <img src="/icons/water-192.png" alt="" width="44" height="44" />
+      <div>
+        Fort Smith Water Access<small>Fort Smith Students for Progress</small>
+      </div>
+    </header>
+    <main>
+      <select id="language" aria-label="Language / Idioma">
+        <option value="en" lang="en">English</option>
+        <option value="es" lang="es">Español</option>
+      </select>
+      <p id="connection" role="status">Offline directory</p>
+      <h1>Saved water directory</h1>
+      <div class="warning">
+        <strong id="sync">Checking for saved locations…</strong>
+        <p>
+          Listings and verification details may be outdated. Water access, hours
+          and operating conditions may have changed. Maps and reporting require
+          a connection.
+        </p>
+      </div>
+      <a href="/" id="refresh">Retry live directory</a>
+      <div id="tools" hidden>
+        <label for="filter">Search saved listings</label>
+        <input
+          id="filter"
+          type="search"
+          autocomplete="off"
+          placeholder="Name, street or landmark"
+        />
+      </div>
+      <p id="count" role="status"></p>
+      <section id="list" aria-label="Saved water locations"></section>
+      <noscript>Enable JavaScript to read saved locations.</noscript>
+    </main>
+    <footer>
+      Free drinking water information from FSSP · Fort Smith, Arkansas
+    </footer>
+  </body>
+</html>

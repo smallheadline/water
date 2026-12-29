@@ -1,0 +1,40 @@
+{
+  "name": "fort-smith-water",
+  "private": true,
+  "scripts": {
+    "evidence:cleanup": "node --env-file=.env.local scripts/cleanup.mjs",
+    "dev": "next dev --webpack",
+    "prebuild": "node scripts/version-worker.mjs",
+    "build": "next build --webpack",
+    "start": "next start",
+    "test": "node --test tests/*.test.mjs",
+    "test:live": "node --env-file=.env.local tests/live.mjs",
+    "test:browser": "node tests/map.mjs",
+    "test:portal": "node tests/portal.mjs",
+    "test:isolated": "node tests/portal.mjs --isolated-suite"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.121.0",
+    "lucide-react": "^1.96.0",
+    "maplibre-gl": "^6.23.1",
+    "next": "^16.5.3",
+    "qrcode-generator": "^2.0.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "sharp": "^0.35.6",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "@playwright/test": "^1.66.1",
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "postcss": "^8.5.35",
+    "prettier": "^3.10.3",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.1.2"
+  },
+  "type": "module"
+}

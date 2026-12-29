@@ -1,0 +1,216 @@
+import {
+  Droplet,
+  Compass,
+  Waves,
+  Award,
+  ClipboardPlus,
+  Files,
+  Trophy,
+  MapPinned,
+  UserRound,
+  ShieldCheck,
+} from "lucide-react";
+import { member, localDate, type Summary } from "./member";
+import { progression } from "../../lib/progress";
+import { listSites } from "../../lib/directory";
+import { Suspense } from "react";
+import { Skeleton } from "../ui";
+import { opportunities } from "../../lib/water";
+
+export function Avatar({
+  username,
+  avatar,
+}: {
+  username: string;
+  avatar: string;
+}) {
+  const Icon =
+    avatar === "drop"
+      ? Droplet
+      : avatar === "river"
+        ? Waves
+        : avatar === "compass"
+          ? Compass
+          : null;
+  return (
+    <span className="portrait" aria-hidden="true">
+      {Icon ? <Icon /> : username.slice(0, 2).toUpperCase()}
+    </span>
+  );
+}
+export function Standing({ user }: { user: Summary }) {
+  const p = progression(user.milestones);
+  const recent = user.history.filter(
+    (item) => Date.parse(item.awarded) > Date.now() - 7 * 86400000,
+  ).length;
+  const prior = progression(
+    user.milestones.slice(0, user.milestones.length - recent),
+  );
+  return (
+    <section className="standing">
+      <div className="identity">
+        <Avatar {...user} />
+        <div>
+          <h2>{user.username}</h2>
+          <p>
+            Level {p.level} · {p.title}
+          </p>
+        </div>
+      </div>
+      <div className="score">
+        {p.points} points · {user.rank ? "Rank #" + user.rank : "Unranked"}
+      </div>
+      {p.next ? (
+        <>
+          <progress
+            value={p.points}
+            max={p.next[0]}
+            aria-label="Level progress"
+          />
+          <small>
+            {p.next[0] - p.points} points to {p.next[1]}
+          </small>
+        </>
+      ) : (
+        <p role="status">Highest level reached!</p>
+      )}
+      <p>Member since {localDate(user.since)}</p>
+      <p>
+        {user.accepted} accepted · {user.completed} reinspections completed
+      </p>
+      <h3>Achievements</h3>
+      {p.level > prior.level && (
+        <p role="status" className="milestone">
+          Level reached this week · {p.title}!
+        </p>
+      )}
+      {p.badges.length > prior.badges.length && (
+        <p role="status" className="milestone">
+          Badge earned in the last seven days · {p.badges.at(-1)}!
+        </p>
+      )}
+      {p.badges.length ? (
+        <div className="medals" role="status">
+          {p.badges
+            .slice()
+            .reverse()
+            .map((title, i) => (
+              <span className="badge" key={title}>
+                <Award size={16} />
+                {i === 0 ? "Latest · " : ""}
+                {title}
+              </span>
+            ))}
+        </div>
+      ) : (
+        <p>Your first credited source earns a badge.</p>
+      )}
+    </section>
+  );
+}
+export async function Personal() {
+  const user = await member();
+  if (!user)
+    return (
+      <p role="alert">
+        Contribution statistics unavailable. Field tools are still available.
+      </p>
+    );
+  return (
+    <>
+      {!user.chosen && (
+        <a className="prompt" href="/volunteer/profile">
+          Choose a username and set your privacy preferences →
+        </a>
+      )}
+      <Standing user={user} />
+      <div className="tallies">
+        {["pending", "accepted", "rejected"].map((key) => (
+          <div key={key}>
+            <b>{user[key as "pending" | "accepted" | "rejected"]}</b>
+            {key}
+          </div>
+        ))}
+      </div>
+      <h2>Recent contributions</h2>
+      {user.history.length ? (
+        user.history.map((h, i) => (
+          <p key={i}>
+            {localDate(h.awarded)} ·{" "}
+            {h.category === "visit" ? "Reinspection" : h.category}{" "}
+            <b>+{h.units / 2}</b>
+          </p>
+        ))
+      ) : (
+        <p>No credited fieldwork yet.</p>
+      )}
+    </>
+  );
+}
+async function Opportunities() {
+  const sites = await listSites().catch(() => null);
+  if (!sites) return <p role="alert">Fieldwork list unavailable.</p>;
+  const due = opportunities(sites);
+  return (
+    <div>
+      <h2>Fieldwork · Next 14 days</h2>
+      <p>
+        {due.length
+          ? due.length + " upcoming, overdue or needing attention."
+          : "No upcoming visits or flagged conditions."}
+      </p>
+      {due.slice(0, 3).map((s) => (
+        <p key={s.id}>
+          {s.name} ·{" "}
+          {s.operationalStatus !== "working"
+            ? "Check condition"
+            : "Due " + localDate(s.dueAt)}
+        </p>
+      ))}
+      <small>
+        Coordinate with FSSP. Only visit safe, accessible public areas. Never
+        rush or trespass.
+      </small>
+    </div>
+  );
+}
+export function VolunteerTools({ admin }: { admin: boolean }) {
+  return (
+    <>
+      <Suspense fallback={<Skeleton />}>
+        <Personal />
+      </Suspense>
+      <nav className="tasks" aria-label="Portal tools">
+        <a href="/volunteer/collect">
+          <ClipboardPlus />
+          New field inspection
+        </a>
+        <a href="/volunteer/submissions">
+          <Files />
+          My submissions
+        </a>
+        <a href="/volunteer/profile">
+          <UserRound />
+          Profile & privacy
+        </a>
+        <a href="/volunteer/leaderboard">
+          <Trophy />
+          Leaderboard
+        </a>
+        <a href="/volunteer/fieldwork">
+          <MapPinned />
+          Reinspection map
+        </a>
+        {admin && (
+          <a href="/admin">
+            <ShieldCheck />
+            Open administrator portal
+          </a>
+        )}
+      </nav>
+      <Suspense fallback={<Skeleton />}>
+        <Opportunities />
+      </Suspense>
+    </>
+  );
+}
