@@ -37,7 +37,7 @@ export function Installation({ saved }: { saved: boolean | null }) {
         <Smartphone size={17} aria-hidden="true" />
         {installed
           ? t("Offline access", "Acceso sin conexión")
-          : t("Install FS Water", "Instalar FS Water")}
+          : t("Install ARWater", "Instalar ARWater")}
       </summary>
       {!installed && (
         <>

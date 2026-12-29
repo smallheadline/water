@@ -1,4 +1,6 @@
-# Distribution and device checks
+# ARWater distribution and device checks
+
+The current service area is Fort Smith, Arkansas. Keep existing installation IDs and offline storage keys stable during branding updates.
 
 ## Prepare the public origin
 

@@ -5,13 +5,13 @@ export default function manifest(): MetadataRoute.Manifest {
     id: "/",
     start_url: "/",
     scope: "/",
-    name: "Fort Smith Water Access",
-    short_name: "FS Water",
+    name: "ARWater",
+    short_name: "ARWater",
     lang: "en",
-    description: "Find verified free drinking water in Fort Smith, Arkansas.",
+    description: "Free drinking water in Fort Smith, Arkansas. Check access, hours and verification dates.",
     display: "standalone",
     background_color: "#ffffff",
-    theme_color: "#075acb",
+    theme_color: "#004d96",
     icons: [
       {
         src: "/icons/water-192.png",

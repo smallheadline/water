@@ -1,6 +1,6 @@
 import { Droplet, Waves } from "lucide-react";
 
-export function Brand({ subtitle = "Fort Smith Students for Progress" }) {
+export function Brand({ subtitle = "Fort Smith, Arkansas" }) {
   return (
     <div className="brand">
       <span className="logo" aria-hidden="true">
@@ -8,16 +8,28 @@ export function Brand({ subtitle = "Fort Smith Students for Progress" }) {
         <Waves size={17} />
       </span>
       <div>
-        <strong>Fort Smith Water Access</strong>
+        <strong>
+          <span>AR</span>Water
+        </strong>
         <small>{subtitle}</small>
       </div>
     </div>
   );
 }
 
-export function LoadingWater({ children, inline = false }: { children: React.ReactNode; inline?: boolean }) {
+export function LoadingWater({
+  children,
+  inline = false,
+}: {
+  children: React.ReactNode;
+  inline?: boolean;
+}) {
   return (
-    <span className="water-loading" role={inline ? undefined : "status"} aria-live="polite">
+    <span
+      className="water-loading"
+      role={inline ? undefined : "status"}
+      aria-live="polite"
+    >
       <Droplet aria-hidden="true" fill="currentColor" size={20} />
       {children}
     </span>

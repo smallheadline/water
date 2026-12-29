@@ -3,15 +3,18 @@ export default {
   devIndicators: false,
   async headers() {
     return [
-      ...["/admin/:path*", "/volunteer/:path*", "/login", "/api/:path*"].map(
-        (source) => ({
-          source,
-          headers: [
-            { key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" },
-            { key: "Cache-Control", value: "private, no-store, max-age=0" },
-          ],
-        }),
-      ),
+      ...[
+        "/admin/:path*",
+        "/volunteer/:path*",
+        "/login/:path*",
+        "/api/:path*",
+      ].map((source) => ({
+        source,
+        headers: [
+          { key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" },
+          { key: "Cache-Control", value: "private, no-store, max-age=0" },
+        ],
+      })),
       {
         source: "/sw.js",
         headers: [

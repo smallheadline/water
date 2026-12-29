@@ -3,8 +3,8 @@ import { PublicLanguage } from "./language";
 import { publicMetadata } from "./metadata";
 export const metadata = publicMetadata(
   "/",
-  "Fort Smith Water Access | FSSP",
-  "Find verified free drinking water in Fort Smith, Arkansas.",
+  "ARWater | Fort Smith, Arkansas",
+  "Free drinking water in Fort Smith, Arkansas. Check access, hours and verification dates.",
 );
 export default function Page() {
   return (

@@ -5,7 +5,7 @@ import TextDirectory from "./text-directory";
 export const dynamic = "force-dynamic";
 export const metadata = publicMetadata(
   "/directory",
-  "Text directory | Fort Smith Water Access",
+  "List view | ARWater",
   "Search verified water locations without loading a map.",
 );
 export default async function Directory() {

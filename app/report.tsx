@@ -10,7 +10,7 @@ export function Report({ site }: { site: Site }) {
   const [state, set] = useState("");
   return (
     <details className="problem">
-      <summary>{t("Report a problem", "Informar de un problema")}</summary>
+      <summary>{t("Report an issue", "Informar de un problema")}</summary>
       <p>
         {t(
           "Reports go to FSSP for review. No personal details needed.",
@@ -20,8 +20,8 @@ export function Report({ site }: { site: Site }) {
       {state === "sent" ? (
         <p role="status">
           {t(
-            "Thank you. Your report is awaiting review.",
-            "Gracias. Tu informe está pendiente de revisión.",
+            "Your report is awaiting review.",
+            "Tu informe está pendiente de revisión.",
           )}
         </p>
       ) : (

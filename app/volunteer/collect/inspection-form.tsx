@@ -212,7 +212,7 @@ export default function InspectionForm({
       <div className="field-wrap">
         <a href="/volunteer">← Volunteer portal</a>
         <div>
-          <small>FSSP · Fort Smith Water Access</small>
+          <small>ARWater · Fort Smith, Arkansas</small>
           <h1>{target ? "Field reinspection" : "New field inspection"}</h1>
           {target && (
             <p>

@@ -41,7 +41,7 @@ h2 {
   margin: 0.4rem 0 1rem;
 }
 h1 {
-  font-size: clamp(1.65rem, 6vw, 2.3rem);
+  font-size: 1.5rem;
 }
 h2 {
   font-size: 1.3rem;
@@ -57,7 +57,7 @@ article strong {
 .warning,
 article {
   padding: 1rem;
-  border-radius: 16px;
+  border-radius: 4px;
   background: white;
   border: 1px solid #dce5ef;
 }
@@ -68,9 +68,9 @@ article {
 }
 a {
   display: inline-block;
-  background: #075acb;
+  background: #004d96;
   color: white;
-  border-radius: 12px;
+  border-radius: 4px;
   padding: 0.7rem 1rem;
   margin: 1rem 0;
   text-decoration: none;
@@ -88,7 +88,7 @@ input {
   width: 100%;
   font: inherit;
   border: 1px solid #7a94b0;
-  border-radius: 12px;
+  border-radius: 4px;
   padding: 0.7rem;
   margin-top: 0.3rem;
 }
@@ -105,14 +105,19 @@ article small:last-child {
 }
 select {
   float: right;
-  color: #075acb;
+  color: #004d96;
   background: white;
   font-size: 16px;
   min-height: 44px;
   padding: 6px;
   border: 1px solid #7a94b0;
-  border-radius: 10px;
+  border-radius: 4px;
 }
 h1 {
   clear: both;
+}
+
+header {
+  border-top: 4px solid #004d96;
+  font-size: 24px;
 }

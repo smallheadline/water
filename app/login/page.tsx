@@ -1,10 +1,14 @@
 import { login, logout } from "./actions";
 import { AccessCard } from "../portal";
 import { SessionButton } from "../feedback";
+import { serverClient } from "../../lib/directory";
 import { roleFor, sessionToken } from "../../lib/session";
 import { redirect } from "next/navigation";
 import { SignOutNotice } from "../private-guard";
-export const metadata = { robots: { index: false, follow: false } };
+export const metadata = {
+  title: "Volunteer portal | ARWater",
+  robots: { index: false, follow: false },
+};
 
 export default async function Login({
   searchParams,
@@ -14,11 +18,13 @@ export default async function Login({
   const token = await sessionToken();
   const role = await roleFor(token);
   if (role) redirect(role === "admin" ? "/admin" : "/volunteer");
+  if (token && (await serverClient(token).rpc("can_train")).data === true)
+    redirect("/volunteer/onboarding");
   const { status } = await searchParams;
   return (
     <AccessCard title="Volunteer sign in">
       {(status === "out" || status === "local") && <SignOutNotice />}
-      <p>Use your FSSP volunteer or administrator account.</p>
+      <p>For volunteers and administrators.</p>
       {status === "failed" && (
         <p role="alert">
           Sign-in failed. Check your credentials or ask FSSP to confirm your
@@ -47,6 +53,8 @@ export default async function Login({
         </label>
         <SessionButton signingIn>Sign in</SessionButton>
       </form>
+      <a href="/login/password">Invitation or password recovery</a>
+      <a href="/volunteer/apply">Become a volunteer</a>
       {token && (
         <form action={logout}>
           <SessionButton>Sign out of previous session</SessionButton>

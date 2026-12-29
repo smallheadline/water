@@ -22,8 +22,8 @@ export function Directions({ site }: { site: Site }) {
       </a>
       <small>
         {t(
-          "Opens Google Maps with only the destination. Google may ask for your starting location.",
-          "Abre Google Maps solo con el destino. Google puede pedir tu punto de partida.",
+          "Google Maps receives only the destination.",
+          "Google Maps solo recibe el destino.",
         )}
       </small>
     </>
@@ -55,7 +55,7 @@ export function SiteDetails({
         <b>{t("Access", "Acceso")}</b> {site.directions}
       </p>
       <p>
-        <b>{t("Hours", "Horario")}</b> {site.hours || missing}
+        <b>{t("Opening hours", "Horario")}</b> {site.hours || missing}
       </p>
       <p>
         <b>{t("Accessibility", "Accesibilidad")}</b>{" "}
@@ -67,7 +67,7 @@ export function SiteDetails({
         </small>
       )}
       <small>
-        {t("Verified", "Verificado el")}{" "}
+        {t("Last verified", "Última verificación")}{" "}
         {new Date(site.verifiedAt).toLocaleDateString(locale, {
           timeZone: "America/Chicago",
         })}{" "}
@@ -76,12 +76,12 @@ export function SiteDetails({
       <Directions site={site} />
       {compact ? (
         <a className="saved-link" href={"/location/" + site.id}>
-          {t("Details, sharing and reports", "Detalles, compartir e informar")}
+          {t("Details and reports", "Detalles e informes")}
         </a>
       ) : (
         <>
-          <Share id={site.id} />
           {!offline && <Report key={site.id} site={site} />}
+          <Share id={site.id} />
         </>
       )}
     </div>
@@ -109,7 +109,7 @@ export function PublicSite({ site }: { site?: Site }) {
             <h1>{t("Listing unavailable", "Ficha no disponible")}</h1>
             <p>
               {t(
-                "This location may be suspended, removed or no longer listed. Please check the current directory.",
+                "This location may be suspended, removed or no longer listed. Check the directory.",
                 "Este lugar puede estar suspendido o ya no estar en la lista. Consulta el directorio actual.",
               )}
             </p>

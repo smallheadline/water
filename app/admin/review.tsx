@@ -373,7 +373,7 @@ export default function Review({
               <label className="attest">
                 <input type="checkbox" name="material" />
                 Material field change or post-suspension verification. Document
-                the change below for early visit credit.
+                the change below. No repeat credit within 21 days.
               </label>
             )}
             <label>

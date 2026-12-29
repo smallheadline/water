@@ -14,7 +14,7 @@ import {
   Info,
   X,
   Check,
-  MapPin,
+  List,
   ArrowLeft,
   LogIn,
 } from "lucide-react";
@@ -36,7 +36,7 @@ const WaterMap = dynamic(() => import("./map"), {
 export default function Finder() {
   const { t, status, locale } = useLanguage();
   const labels = {
-    fountain: t("Public fountains", "Fuentes públicas"),
+    fountain: t("Fountains", "Fuentes"),
     business: t("Businesses", "Negocios"),
   };
   const [sites, setSites] = useState<Site[]>([]);
@@ -132,19 +132,13 @@ export default function Finder() {
         <aside>
           <div className="filters">
             <div className="public-bar">
-              <div className="city">
-                <MapPin size={16} />
-                Fort Smith, AR
-              </div>
+              <a className="text-mode" href="/directory">
+                <List size={17} />
+                {t("List view · Low data", "Lista · Menos datos")}
+              </a>
               <LanguagePicker />
             </div>
-            <a className="text-mode" href="/directory">
-              {t(
-                "Low data · Text directory",
-                "Ahorro de datos · Directorio sin mapa",
-              )}
-            </a>
-            <h1>{t("Find free water", "Encuentra agua gratis")}</h1>
+            <h1>{t("Find drinking water", "Buscar agua potable")}</h1>
             {offline && (
               <div className="offline-alert" role="status">
                 <strong>
@@ -164,12 +158,6 @@ export default function Finder() {
                 </a>
               </div>
             )}
-            <p>
-              {t(
-                "Free drinking water. No purchase required.",
-                "Agua potable gratuita. No se requiere compra.",
-              )}
-            </p>
             <SearchBox
               query={query}
               origin={origin}
@@ -183,16 +171,11 @@ export default function Finder() {
                 near(place);
               }}
             />
-            <small>
-              {t(
-                "My location loads OpenStreetMap tiles for your area. GPS is never saved.",
-                "Mi ubicación carga mapas de OpenStreetMap de tu zona. No se guarda tu GPS.",
-              )}
-            </small>
+
             <div
               role="group"
               aria-label={t("Location types", "Tipos de lugar")}
-              className="flex gap-2 mt-5"
+              className="flex gap-2 mt-3"
             >
               {(["fountain", "business"] as const).map((kind) => {
                 const Icon = kind === "business" ? Store : Droplet;
@@ -220,7 +203,7 @@ export default function Finder() {
             {state === "loading" ? (
               <>
                 <LoadingWater>
-                  {t("Loading water locations…", "Cargando lugares con agua…")}
+                  {t("Loading locations…", "Cargando lugares…")}
                 </LoadingWater>
                 <Skeleton />
               </>
@@ -237,8 +220,8 @@ export default function Finder() {
                 )}
                 <p>
                   {t(
-                    "We couldn’t load the directory. You can still browse the map.",
-                    "No se pudo cargar el directorio. Puedes explorar el mapa.",
+                    "Check your connection and try again.",
+                    "Comprueba tu conexión e inténtalo de nuevo.",
                   )}
                 </p>
                 <button
@@ -266,10 +249,12 @@ export default function Finder() {
               </>
             ) : (
               <>
-                <div className="flex items-center gap-2 font-bold">
-                  {t("Locations", "Lugares")}{" "}
-                  <span className="count">{visible.length}</span>
-                </div>
+                {visible.length > 0 && (
+                  <div className="flex items-center gap-2 font-bold">
+                    {t("Locations", "Lugares")}{" "}
+                    <span className="count">{visible.length}</span>
+                  </div>
+                )}
                 {visible.map((site) => (
                   <button
                     className="site-row"
@@ -339,21 +324,18 @@ export default function Finder() {
                                 "No hay lugares que coincidan",
                               )
                             : t(
-                                "No verified locations yet",
-                                "Aún no hay lugares verificados",
+                                "No locations listed",
+                                "No hay lugares registrados",
                               )}
                       </h2>
-                      <p>
-                        {!kinds.length || sites.length
-                          ? t(
-                              "Clear your search or change the filters to see more results.",
-                              "Borra la búsqueda o cambia los filtros para ver más resultados.",
-                            )
-                          : t(
-                              "We’ll add fountains and businesses here as we verify free water access.",
-                              "Añadiremos fuentes y negocios a medida que verifiquemos el acceso gratuito.",
-                            )}
-                      </p>
+                      {sites.length > 0 && (
+                        <p>
+                          {t(
+                            "Check your filters or search again.",
+                            "Revisa los filtros o busca de nuevo.",
+                          )}
+                        </p>
+                      )}
                     </div>
                   </div>
                 )}
@@ -369,13 +351,13 @@ export default function Finder() {
               </a>
             </div>
             <div className="credit">
-              <span>
-                {t("A community project by", "Un proyecto comunitario de")}{" "}
-                <b>FSSP</b>
-              </span>
+              <a href="/about">{t("Founded by FSSP", "Fundado por FSSP")}</a>
+              <a href="/volunteer/apply">
+                {t("Become a volunteer", "Solicitar voluntariado")}
+              </a>
               <a href="/login" className="inline-flex items-center gap-1">
                 <LogIn size={16} />{" "}
-                {t("Volunteer sign in", "Acceso para voluntarios")}
+                {t("Volunteer portal", "Portal de voluntariado")}
               </a>
             </div>
           </footer>
@@ -397,10 +379,7 @@ export default function Finder() {
           }}
         />
       </main>
-      <dialog
-        ref={about}
-        aria-label={t("About this project", "Sobre el proyecto")}
-      >
+      <dialog ref={about} aria-label={t("About ARWater", "Sobre ARWater")}>
         <button
           className="float-right p-2"
           aria-label={t("Close", "Cerrar")}
@@ -408,11 +387,11 @@ export default function Finder() {
         >
           <X />
         </button>
-        <h2>{t("About this project", "Sobre el proyecto")}</h2>
+        <h2>{t("About ARWater", "Sobre ARWater")}</h2>
         <p>
           {t(
-            "Fort Smith Students for Progress (FSSP) helps residents find free drinking water without an account. Only directory listings are verified.",
-            "Fort Smith Students for Progress (FSSP) ayuda a encontrar agua potable gratuita sin registrarse. Solo se verifican los lugares del directorio.",
+            "Fort Smith Students for Progress (FSSP) founded ARWater with the Fort Smith Water Access Project. The directory currently covers Fort Smith, Arkansas.",
+            "Fort Smith Students for Progress (FSSP) fundó ARWater con el proyecto Fort Smith Water Access Project. El directorio cubre Fort Smith, Arkansas.",
           )}
         </p>
         <a href="/about" className="saved-link">

@@ -31,7 +31,7 @@ export default function TextDirectory({
     <>
       <PublicHeader />
       <div className="reading" role="main">
-        <h1>{t("Water directory", "Directorio de agua")}</h1>
+        <h1>{t("Find drinking water", "Buscar agua potable")}</h1>
         {offline && sites && (
           <p role="status" className="offline-alert">
             {t(
@@ -41,12 +41,6 @@ export default function TextDirectory({
             {new Date(syncedAt).toLocaleString(locale)}
           </p>
         )}
-        <p>
-          {t(
-            "Low data · No map tiles. Check the last reported status before visiting.",
-            "Ahorro de datos · Sin mapa. Consulta el último estado antes de ir.",
-          )}
-        </p>
         <a href="/offline.html" className="saved-link">
           {t("Saved directory", "Directorio guardado")}
         </a>
@@ -73,7 +67,9 @@ export default function TextDirectory({
             <p role="status">
               {matches.length
                 ? t("Locations", "Lugares") + " · " + matches.length
-                : t("No matching locations", "No hay lugares que coincidan")}
+                : sites.length
+                  ? t("No matching locations", "Sin resultados")
+                  : t("No locations listed", "No hay lugares registrados")}
             </p>
             {matches.map((site) => (
               <article key={site.id}>

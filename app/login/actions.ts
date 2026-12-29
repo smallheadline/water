@@ -1,7 +1,7 @@
 "use server";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { publicClient } from "../../lib/directory";
+import { publicClient, serverClient } from "../../lib/directory";
 import {
   cookieName,
   secure,
@@ -34,12 +34,14 @@ export async function login(form: FormData) {
   if (!session?.access_token) redirect(failure);
   const token = session.access_token;
   const role = await roleFor(token);
+  const training =
+    !role && (await serverClient(token).rpc("can_train")).data === true;
   const lifetime = Math.min(
     3600,
     Math.floor(session.expires_at - Date.now() / 1000),
   );
   if (
-    !role ||
+    (!role && !training) ||
     !Number.isFinite(lifetime) ||
     lifetime <= 0 ||
     token.length > 3800
@@ -56,7 +58,13 @@ export async function login(form: FormData) {
     path: "/",
     maxAge: lifetime,
   });
-  redirect(role === "admin" ? "/admin" : "/volunteer");
+  redirect(
+    training
+      ? "/volunteer/onboarding"
+      : role === "admin"
+        ? "/admin"
+        : "/volunteer",
+  );
 }
 
 export async function logout() {

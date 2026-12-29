@@ -40,6 +40,26 @@ const inspection = {
   free_without_purchase: true,
   created_at: new Date().toISOString(),
 };
+const intakeToken =
+  crypto.randomUUID().replaceAll("-", "") +
+  crypto.randomUUID().replaceAll("-", "");
+const invitationKey = "sb_secret_fixture_" + crypto.randomUUID();
+const applicant = {
+  id: crypto.randomUUID(),
+  preferred: "Sample",
+  email: "sample@example.invalid",
+  area: "Fort Smith",
+  state: "approved",
+  created: new Date().toISOString(),
+  attempts: 0,
+  history: [],
+};
+let sent = 0,
+  delivered = false,
+  applied = false,
+  trained = false,
+  eligible = false;
+let redeemed = false;
 let adminReads = 0,
   adminWrites = 0;
 const profile = {
@@ -57,6 +77,34 @@ const mock = createServer(async (req, res) => {
     res.end(JSON.stringify(value));
   };
   const privileged = req.headers.apikey === secret;
+  if (req.headers.apikey === invitationKey) {
+    if (req.url.startsWith("/auth/v1/invite") && role === "admin") {
+      sent++;
+      return send(profile);
+    }
+    if (req.url === "/rest/v1/rpc/invitation_ready")
+      return send(role === "admin");
+    if (req.url === "/rest/v1/rpc/invitation_result") {
+      let body = "";
+      for await (const part of req) body += part;
+      delivered = JSON.parse(body).delivered_to === profile.id;
+      return send(delivered);
+    }
+    return send({}, 403);
+  }
+  if (
+    req.url === "/rest/v1/rpc/apply_volunteer" &&
+    req.headers.apikey === key
+  ) {
+    let body = "";
+    for await (const part of req) body += part;
+    const args = JSON.parse(body);
+    applied =
+      args.p.email === applicant.email &&
+      args.intake_token === intakeToken &&
+      !!args.ticket;
+    return send(null);
+  }
   if (req.headers.apikey !== key && !privileged) return send({}, 401);
   if (privileged) {
     if (
@@ -195,6 +243,22 @@ const mock = createServer(async (req, res) => {
     req.headers.authorization !== "Bearer " + active
   )
     return send({ code: "42501", message: "Denied" }, 403);
+  if (req.url === "/auth/v1/verify") {
+    if (redeemed) return unauthorized();
+    redeemed = true;
+    return send({
+      access_token: "fixture-password-token",
+      refresh_token: crypto.randomUUID(),
+      expires_in: 3600,
+      token_type: "bearer",
+      user: profile,
+    });
+  }
+  if (req.headers.authorization === "Bearer fixture-password-token") {
+    if (req.url === "/auth/v1/user" && req.method === "PUT")
+      return send(profile);
+    if (req.url.startsWith("/auth/v1/logout")) return send({}, 204);
+  }
   if (req.url.startsWith("/auth/v1/token?grant_type=password")) {
     let body = "";
     for await (const part of req) body += part;
@@ -217,6 +281,45 @@ const mock = createServer(async (req, res) => {
   if (!active || req.headers.authorization !== "Bearer " + active)
     return unauthorized();
   if (req.url === "/auth/v1/user") return send(profile);
+  if (req.url === "/rest/v1/rpc/can_train") return send(eligible);
+  if (req.url === "/rest/v1/rpc/complete_training" && eligible) {
+    trained = true;
+    role = "volunteer";
+    eligible = false;
+    return send(null);
+  }
+  if (req.url === "/rest/v1/rpc/month_results")
+    return send({
+      start: "2025-03-01",
+      end: "2025-03-31",
+      finalized: "2025-04-02T12:00:00Z",
+      final_board: [{ handle: "FinalSample", units: 3, rank: 1 }],
+      changed: true,
+      board: [{ handle: "Fixture", units: 2, rank: 1 }],
+    });
+  if (req.url === "/rest/v1/rpc/routine_days") return send(21);
+  if (req.url === "/rest/v1/rpc/service_records")
+    return send([
+      {
+        id: applicant.id,
+        handle: "=2+2",
+        started: "2025-03-01T10:00:00",
+        activity: "@sample",
+        status: "approved",
+        minutes: 30,
+        credited: 30,
+        comment: "PRIVATE COMMENT",
+        description: "PRIVATE DESCRIPTION",
+      },
+    ]);
+  if (req.url === "/rest/v1/rpc/recruitment" && role === "admin")
+    return send({ applications: [applicant], members: [] });
+  if (req.url === "/rest/v1/rpc/staff_decision" && role === "admin")
+    return send({
+      attempt: crypto.randomUUID(),
+      email: applicant.email,
+      existing: false,
+    });
   if (req.url === "/rest/v1/rpc/volunteer_summary" && role)
     return send({
       username: "Isolated",
@@ -373,6 +476,8 @@ const origin = "http://127.0.0.1:32781";
 const child = spawn(
   process.execPath,
   [
+    "--require",
+    "./tests/loopback-only.cjs",
     "node_modules/next/dist/bin/next",
     "start",
     "-H",
@@ -388,6 +493,10 @@ const child = spawn(
       NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:" + mock.address().port,
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: key,
       SUPABASE_EVIDENCE_SECRET_KEY: secret,
+      SUPABASE_INVITATION_SECRET_KEY: invitationKey,
+      ARWATER_INTAKE_TOKEN: intakeToken,
+      NEXT_TELEMETRY_DISABLED: "1",
+      ARWATER_TEST_ORIGIN: "http://127.0.0.1:" + mock.address().port,
     },
   },
 );
@@ -411,6 +520,9 @@ try {
     baseURL: origin,
     viewport: { width: 360, height: 780 },
   });
+  await context.route(/^https?:\/\/(?!127\.0\.0\.1:)/, (route) =>
+    route.abort(),
+  );
   const page = await context.newPage();
   const visit = async (path, expected) => {
     await page.goto(path);
@@ -428,12 +540,42 @@ try {
       publicFixture = false;
     });
   }
+  await visit("/volunteer/apply", "/volunteer/apply");
+  await page.getByLabel("Preferred name").fill(applicant.preferred);
+  await page.getByLabel("Email", { exact: true }).fill(applicant.email);
+  await page.getByLabel(/Why would/).fill("Isolated application");
+  await page.getByRole("checkbox").check();
+  expect((await page.content()).includes(intakeToken)).toBe(false);
+  await page.waitForTimeout(1600);
+  await page.getByRole("button", { name: "Submit application" }).click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "FSSP reviews" }),
+  ).toBeVisible();
+  expect(applied).toBe(true);
+  expect(await page.content()).not.toContain(applicant.email);
+  for (const status of ["done", "failed"]) {
+    await page.goto("/login/password?type=invite");
+    await page
+      .locator("form")
+      .first()
+      .getByLabel("Email", { exact: true })
+      .fill(applicant.email);
+    await page.getByLabel("Email code").fill("123456");
+    await page.getByLabel("New password").fill("local-test-only");
+    await page.getByRole("button", { name: "Save password" }).click();
+    await expect(page).toHaveURL(origin + "/login/password?status=" + status);
+  }
   await visit("/admin", "/login");
   expect((await page.request.get(photoURL)).status()).toBe(404);
   await visit("/volunteer", "/login");
   await visit("/volunteer/collect", "/login");
   await visit("/volunteer/submissions", "/login");
   for (const path of [
+    "/admin/applications",
+    "/admin/program",
+    "/admin/service",
+    "/volunteer/service",
+    "/volunteer/onboarding",
     "/volunteer/profile",
     "/volunteer/leaderboard",
     "/volunteer/fieldwork",
@@ -501,6 +643,27 @@ try {
     }
   }
   await visit("/admin/engagement", "/volunteer");
+  await visit("/admin/applications", "/volunteer");
+  await visit(
+    "/volunteer/leaderboard?period=month",
+    "/volunteer/leaderboard?period=month",
+  );
+  await expect(page.getByText("Fixture", { exact: true })).toBeVisible();
+  await expect(page.getByText("FinalSample", { exact: true })).toBeVisible();
+  await expect(page.getByText("Current standings")).toBeVisible();
+  const privateCsv = await (
+    await page.request.get("/volunteer/service/export")
+  ).text();
+  expect(privateCsv).toContain("'=2+2,");
+  expect(privateCsv).toContain("'@sample,");
+  expect(privateCsv).not.toContain("PRIVATE");
+  await visit("/volunteer/service", "/volunteer/service");
+  await expect(page.getByText("Log service")).toBeVisible();
+  expect(
+    (await page.request.get("/volunteer/service/export")).headers()[
+      "cache-control"
+    ],
+  ).toContain("no-store");
   const cookie = (await page.context().cookies()).find(
     (c) => c.name === "__Host-fssp-session",
   );
@@ -578,7 +741,12 @@ try {
   );
   const before = publicReads;
   await visit("/", "/");
-  await expect(page.getByText("No verified locations yet")).toBeVisible();
+  await expect(page.getByText("No locations listed")).toBeVisible();
+  // Wait for the asynchronous snapshot before reloading with a mock response.
+  if (process.argv.includes("--isolated-suite"))
+    await expect(page.locator(".installation")).toContainText(
+      "Public directory saved for offline use.",
+    );
   expect(publicReads).toBeGreaterThan(before);
   await page.route(
     "**/api/locations",
@@ -610,7 +778,7 @@ try {
     "href",
     "https://www.google.com/maps/dir/?api=1&travelmode=walking&destination=0,0",
   );
-  await page.getByText("Report a problem").click();
+  await page.getByText("Report an issue").click();
   await button("Send report");
   await expect(page.getByText(/report is awaiting review/)).toBeVisible();
   role = null;
@@ -625,6 +793,26 @@ try {
   await signIn();
   await expect(page).toHaveURL(origin + "/admin");
   await visit("/admin/engagement", "/admin/engagement");
+  for (const route of [
+    "/admin/program",
+    "/admin/service",
+    "/admin/applications",
+  ]) {
+    await visit(route, route);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+  }
+  await page.locator(".program summary").first().click();
+  await page.getByLabel("Private note or reason").fill("Fixture invitation");
+  await page.getByRole("button", { name: "Send invitation" }).click();
+  await page.waitForURL(/applications\?status=/);
+  await expect(page.getByText(/Email requested/)).toBeVisible();
+  expect(sent).toBe(1);
+  expect(delivered).toBe(true);
+  expect(await page.content()).not.toContain(invitationKey);
   const csv = await page.request.get("/admin/engagement/export");
   expect(await csv.text()).toContain("Currently verified,0");
   await visit("/admin", "/admin");
@@ -749,6 +937,21 @@ try {
     "Passed anonymous guards, failed login, role isolation, public map, revocation, admin access, secure cookies, logout and invalid sessions.",
   );
   if (process.argv.includes("--isolated-suite")) {
+    role = null;
+    eligible = true;
+    await visit("/login", "/login");
+    await signIn();
+    await expect(page).toHaveURL(origin + "/volunteer/onboarding");
+    await blocked();
+    for (const value of ["permission", "measured", "private", "report"])
+      await page.locator('input[value="' + value + '"]').check();
+    await page.getByRole("checkbox").check();
+    await page.getByRole("button", { name: "Complete orientation" }).click();
+    await expect(page).toHaveURL(origin + "/volunteer");
+    expect(trained).toBe(true);
+    console.log(
+      "Application, invited onboarding, mock invitation and service access passed.",
+    );
     const cached = await page.evaluate(async () => {
       const entries = [];
       for (const key of await caches.keys()) {
@@ -765,18 +968,25 @@ try {
         /^\/(offline\.(html|js|css)|manifest\.webmanifest|icons\/[a-z]+-\d+\.png|offline-directory\.json)$/,
       );
     for (const script of ["tests/map.mjs", "tests/pwa.mjs", "tests/live.mjs"]) {
-      const test = spawn(process.execPath, [script], {
-        windowsHide: true,
-        stdio: "inherit",
-        env: {
-          ...process.env,
-          BASE_URL: origin,
-          ISOLATED_MAP: "1",
-          NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:" + mock.address().port,
-          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: key,
-          SUPABASE_EVIDENCE_SECRET_KEY: "",
+      const test = spawn(
+        process.execPath,
+        script === "tests/live.mjs"
+          ? ["--require", "./tests/loopback-only.cjs", script]
+          : [script],
+        {
+          windowsHide: true,
+          stdio: "inherit",
+          env: {
+            ...process.env,
+            BASE_URL: origin,
+            ARWATER_TEST_ORIGIN: "http://127.0.0.1:" + mock.address().port,
+            ISOLATED_MAP: "1",
+            NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:" + mock.address().port,
+            NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: key,
+            SUPABASE_EVIDENCE_SECRET_KEY: "",
+          },
         },
-      });
+      );
       const [status] = await once(test, "exit");
       expect(status).toBe(0);
     }

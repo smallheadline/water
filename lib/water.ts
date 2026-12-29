@@ -43,13 +43,27 @@ export function filterSites(sites: Site[], kinds: Kind[]) {
       (site.kind === "business" || site.fieldVerified === true),
   );
 }
-export function opportunities(sites: Site[], now = Date.now()) {
+export type ScheduledSite = Site & { targetAt: string };
+export function opportunities(
+  sites: Site[],
+  now = Date.now(),
+  days = 21,
+): ScheduledSite[] {
   return sites
+    .map((s) => ({
+      ...s,
+      targetAt: new Date(
+        Math.min(
+          Date.parse(s.dueAt),
+          Date.parse(s.verifiedAt) + days * 86400000,
+        ),
+      ).toISOString(),
+    }))
     .filter(
       (s) =>
         s.needsReinspection ||
         s.operationalStatus !== "working" ||
-        Date.parse(s.dueAt) <= now + 14 * 86400000,
+        Date.parse(s.targetAt) <= now + 14 * 86400000,
     )
-    .sort((a, b) => a.dueAt.localeCompare(b.dueAt));
+    .sort((a, b) => a.targetAt.localeCompare(b.targetAt));
 }

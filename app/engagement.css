@@ -15,7 +15,7 @@
 .language {
   background: white;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: 4px;
   padding-left: 10px;
   color: var(--blue);
   gap: 3px;
@@ -28,7 +28,7 @@
 }
 .public-header {
   height: auto;
-  min-height: 80px;
+  min-height: 68px;
   padding-block: 10px;
 }
 .public-header a:hover {
@@ -85,10 +85,8 @@
   overflow-wrap: anywhere;
 }
 .reading article {
-  padding: var(--gutter);
-  box-shadow: var(--shadow);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
+  padding: 14px 0;
+  border-top: 2px solid var(--blue);
   margin-block: 14px;
 }
 .reading h2 {
@@ -102,7 +100,7 @@
 .reading .lookup {
   padding: 14px;
   background: var(--wash);
-  border-radius: 14px;
+  border-radius: 4px;
   margin: 0 0 12px;
 }
 .reading .problem form {
@@ -144,7 +142,7 @@
   width: 100%;
   background: white;
   border: 1px solid #869fb9;
-  border-radius: 12px;
+  border-radius: 4px;
   font-size: 16px;
   min-height: 46px;
   padding: 8px 11px;
@@ -224,10 +222,9 @@
 .prompt {
   width: 100%;
   padding: 16px;
-  border-radius: 16px;
-  background: linear-gradient(120deg, #edf7ff, #fff);
+  border-radius: 4px;
+  background: white;
   border: 1px solid var(--line);
-  box-shadow: var(--shadow);
   overflow-wrap: anywhere;
 }
 .access section:has(.tasks) {
@@ -273,7 +270,7 @@
 .milestone {
   color: #0754a0;
   background: #dbefff;
-  border-radius: 10px;
+  border-radius: 4px;
   padding: 10px;
   font-weight: 650;
 }
@@ -316,7 +313,7 @@
   flex: auto;
   text-align: center;
   padding: 12px 8px;
-  border-radius: 12px;
+  border-radius: 4px;
 }
 .period a[aria-current] {
   background: var(--blue);
@@ -326,13 +323,13 @@
   outline: 2px solid var(--blue);
 }
 .ranking[data-rank="1"] {
-  background: linear-gradient(110deg, #ffedb1, white);
+  border-left: 5px solid #ffedb1;
 }
 .ranking[data-rank="2"] {
-  background: linear-gradient(110deg, #dce4ee, white);
+  border-left: 5px solid #dce4ee;
 }
 .ranking[data-rank="3"] {
-  background: linear-gradient(110deg, #ffddc6, white);
+  border-left: 5px solid #ffddc6;
 }
 .ranking p {
   font-size: 14px;
@@ -340,7 +337,7 @@
 }
 .work-map .map {
   height: clamp(340px, 54dvh, 600px);
-  border-radius: 16px;
+  border-radius: 4px;
   overflow: hidden;
 }
 .admin-body .board article {
@@ -352,23 +349,15 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-@media (prefers-reduced-motion: no-preference) {
-  .medals .badge:first-child {
-    animation: earned 0.65s ease-out;
-  }
-  .ranking,
-  .standing {
-    animation: arrive 0.25s ease-out;
-  }
-  @keyframes earned {
-    0% {
-      transform: scale(0.9);
-    }
-    50% {
-      transform: scale(1.04);
-    }
-    100% {
-      transform: scale(1);
-    }
-  }
+
+.text-mode {
+  gap: 6px;
+}
+.lookup .search-actions button:first-child:enabled {
+  background: var(--blue);
+  color: white;
+}
+.reading .problem summary {
+  min-height: 44px;
+  padding-top: 10px;
 }

@@ -1,13 +1,17 @@
 "use client";
 import dynamic from "next/dynamic";
 import { useState } from "react";
-import { type Site, conditionLabel } from "../../../lib/water";
+import {
+  type ScheduledSite,
+  type Site,
+  conditionLabel,
+} from "../../../lib/water";
 import { LoadingWater } from "../../ui";
 const Map = dynamic(() => import("../../map"), {
   ssr: false,
   loading: () => <LoadingWater>Loading map…</LoadingWater>,
 });
-export default function WorkMap({ sites }: { sites: Site[] }) {
+export default function WorkMap({ sites }: { sites: ScheduledSite[] }) {
   const [selected, select] = useState<Site>();
   const [onlyDue, filter] = useState(false);
   const shown = sites.filter((s) => !onlyDue || s.needsReinspection);
@@ -22,7 +26,7 @@ export default function WorkMap({ sites }: { sites: Site[] }) {
             select(undefined);
           }}
         />
-        Show overdue only
+        Show overdue verification deadlines only
       </label>
       <div className="work-map">
         <Map sites={shown} select={select} selected={selected} />
@@ -34,7 +38,10 @@ export default function WorkMap({ sites }: { sites: Site[] }) {
           <p>
             {selected.address} · {conditionLabel(selected)}
           </p>
-          {(selected.needsReinspection ||
+          {(sites.some(
+            (s) => s.id === selected.id && Date.parse(s.targetAt) <= Date.now(),
+          ) ||
+            selected.needsReinspection ||
             selected.operationalStatus !== "working") && (
             <a
               href={
@@ -51,7 +58,11 @@ export default function WorkMap({ sites }: { sites: Site[] }) {
       )}
       {shown.map((s) => (
         <button key={s.id} className="site-row" onClick={() => select(s)}>
-          {s.name} · Due{" "}
+          {s.name} · Target{" "}
+          {new Date(s.targetAt).toLocaleDateString("en-US", {
+            timeZone: "America/Chicago",
+          })}{" "}
+          · Verify by{" "}
           {new Date(s.dueAt!).toLocaleDateString("en-US", {
             timeZone: "America/Chicago",
           })}

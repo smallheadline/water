@@ -95,10 +95,17 @@ export function PublicHeader() {
         <LanguagePicker />
       </header>
       <nav className="public-links" aria-label={t("Navigation", "Navegación")}>
-        <a href="/">{t("Water map", "Mapa")}</a>
-        <a href="/directory">{t("Text directory", "Directorio sin mapa")}</a>
+        <a href="/">{t("Map", "Mapa")}</a>
+        <a href="/directory">{t("List view", "Lista")}</a>
         <a href="/about">{t("About", "Información")}</a>
+        <a href="/volunteer/apply">
+          {t("Become a volunteer", "Solicitar voluntariado")}
+        </a>
       </nav>
     </>
   );
+}
+
+export function Bilingual({ en, es }: { en: string; es: string }) {
+  return useLanguage().t(en, es);
 }

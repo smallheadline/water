@@ -3,7 +3,7 @@ import { PublicLanguage, PublicHeader } from "../language";
 import { Trust } from "../trust";
 export const metadata = publicMetadata(
   "/about",
-  "About | Fort Smith Water Access",
+  "About | ARWater",
   "How FSSP verifies water sources, handles reports and protects privacy.",
 );
 export default function About() {

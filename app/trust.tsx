@@ -4,8 +4,8 @@ const sections = [
   [
     "Free water in Fort Smith",
     "Agua gratuita en Fort Smith",
-    "Fort Smith Students for Progress (FSSP) operates this free directory for everyone, including neighbors without housing. No account or purchase is required to find water.",
-    "Fort Smith Students for Progress (FSSP) mantiene este directorio gratuito para todas las personas, incluidas las que no tienen vivienda. No necesitas una cuenta ni hacer una compra para buscar agua.",
+    "Fort Smith Students for Progress (FSSP) founded ARWater with the Fort Smith Water Access Project. FSSP operates the directory for Fort Smith, Arkansas. Everyone can use it without an account. No purchase is required.",
+    "Fort Smith Students for Progress (FSSP) fundó ARWater con el proyecto Fort Smith Water Access Project. FSSP gestiona el directorio de Fort Smith, Arkansas. No necesitas una cuenta ni hacer una compra.",
   ],
   [
     "How verification works",
@@ -22,8 +22,8 @@ const sections = [
   [
     "Privacy",
     "Privacidad",
-    "Nearest water calculates distance on your device. We do not save your GPS position. OpenStreetMap receives your IP address and tile requests for the area viewed. Find place sends the typed public place to Photon through our server, which caches searches in memory for up to 24 hours. Walking directions open Google Maps with the destination only. Your device may save the language and public directory. We use no advertising trackers.",
-    "La distancia se calcula en tu dispositivo. No guardamos tu posición GPS. OpenStreetMap recibe tu dirección IP y solicitudes del área visible. Buscar lugar envía el texto a Photon mediante nuestro servidor, que guarda búsquedas en memoria hasta 24 horas. Las indicaciones a pie abren Google Maps solo con el destino. Tu dispositivo puede guardar el idioma y el directorio público. No usamos rastreadores publicitarios.",
+    "Near me calculates distance on your device. We do not save your GPS position. OpenStreetMap receives your IP address and tile requests for the area viewed. Search sends the typed public place to Photon through our server, which caches searches in memory for up to 24 hours. Walking directions open Google Maps with the destination only. Your device may save the language and public directory. We use no advertising trackers.",
+    "La distancia se calcula en tu dispositivo. No guardamos tu posición GPS. OpenStreetMap recibe tu dirección IP y solicitudes del área visible. Buscar envía el texto a Photon mediante nuestro servidor, que guarda búsquedas en memoria hasta 24 horas. Las indicaciones a pie abren Google Maps solo con el destino. Tu dispositivo puede guardar el idioma y el directorio público. No usamos rastreadores publicitarios.",
   ],
   [
     "Participating businesses",
@@ -34,7 +34,7 @@ const sections = [
   [
     "Report an issue",
     "Informar de un problema",
-    "Open a listing, select Report a problem and choose the closest category. No personal details are required. Reports go to FSSP for review and never change a listing automatically.",
+    "Open a listing, select Report an issue and choose the closest category. No personal details are required. Reports go to FSSP for review and never change a listing automatically.",
     "Abre la ficha, selecciona Informar de un problema y elige la categoría más adecuada. No necesitas proporcionar datos personales. FSSP revisa los informes y estos nunca cambian una ficha automáticamente.",
   ],
 ];
@@ -43,7 +43,7 @@ export function Trust() {
   return (
     <article>
       {sections.map(([heading, title, en, es], index) => (
-        <section key={heading}>
+        <section key={heading} id={heading === "Privacy" ? "privacy" : undefined}>
           {index === 0 ? (
             <h1>{t(heading, title)}</h1>
           ) : (

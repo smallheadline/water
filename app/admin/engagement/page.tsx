@@ -115,7 +115,7 @@ export default async function Management({
         <h2>Reinspection schedule</h2>
         <p>
           Open a location and edit the interval (1–90 days from verification) to
-          schedule its next visit.
+          set its verification deadline. Routine targets are separate.
         </p>
         {!d.schedule.length && <p>No public locations yet.</p>}
         {d.schedule.map((s) => (

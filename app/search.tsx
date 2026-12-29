@@ -74,7 +74,7 @@ export function SearchBox({
           }
         }}
       >
-        <label htmlFor="find">
+        <label className="sr-only" htmlFor="find">
           {t("Search water listings", "Buscar en el directorio")}
         </label>
         <input
@@ -85,8 +85,8 @@ export function SearchBox({
           disabled={busy}
           value={query}
           placeholder={t(
-            "Name, street, address or landmark",
-            "Nombre, calle, dirección o referencia",
+            "Name, address or landmark",
+            "Nombre, dirección o referencia",
           )}
           onChange={(e) => {
             set([]);
@@ -101,7 +101,7 @@ export function SearchBox({
             ) : (
               <>
                 <Search size={16} />
-                {t("Find place", "Buscar lugar")}{" "}
+                {t("Search", "Buscar")}{" "}
               </>
             )}
           </button>
@@ -147,25 +147,17 @@ export function SearchBox({
             ) : (
               <>
                 <Navigation size={16} />
-                {t("Nearest water", "Agua más cercana")}{" "}
+                {t("Near me", "Cerca de mí")}{" "}
               </>
             )}
           </button>
         </div>
         <small>
-          {t(
-            "Find place sends typed text to Photon",
-            "Buscar lugar envía el texto a Photon",
-          )}{" "}
-          (©{" "}
+          {t("Search via Photon", "Búsqueda con Photon")} · ©{" "}
           <a href="https://www.openstreetmap.org/copyright" rel="noreferrer">
             OpenStreetMap
-          </a>
-          ).{" "}
-          {t(
-            "Public places only. Nearest water sorts locally.",
-            "Solo lugares públicos. La distancia se calcula en tu dispositivo.",
-          )}
+          </a>{" "}
+          · <a href="/about#privacy">{t("Privacy", "Privacidad")}</a>
         </small>
       </form>
       {message && <p role="status">{message}</p>}

@@ -4,12 +4,12 @@ import "./engagement.css";
 import { NavigationFeedback } from "./feedback";
 import type { Metadata, Viewport } from "next";
 export const viewport: Viewport = {
-  themeColor: "#075acb",
+  themeColor: "#004d96",
   viewportFit: "cover",
 };
 export const metadata: Metadata = {
-  applicationName: "Fort Smith Water Access",
-  appleWebApp: { capable: true, title: "FS Water", statusBarStyle: "default" },
+  applicationName: "ARWater",
+  appleWebApp: { capable: true, title: "ARWater", statusBarStyle: "default" },
   icons: {
     apple: [180, 167, 152].map((size) => ({
       url: `/icons/apple-${size}.png`,
@@ -17,8 +17,8 @@ export const metadata: Metadata = {
       type: "image/png",
     })),
   },
-  title: "Fort Smith Water Access | FSSP",
-  description: "Find verified free drinking water in Fort Smith, Arkansas.",
+  title: "ARWater | Fort Smith, Arkansas",
+  description: "Free drinking water in Fort Smith, Arkansas. Check access, hours and verification dates.",
 };
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (

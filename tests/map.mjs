@@ -53,7 +53,7 @@ try {
     await route.fulfill({ json: { error: "unavailable" } });
   });
   await page.goto(process.env.BASE_URL || "http://localhost:3000");
-  await expect(page.getByText("Loading water locations…")).toBeVisible();
+  await expect(page.getByText("Loading locations…")).toBeVisible();
   await expect(page.locator(".skeleton")).toBeVisible();
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(page.locator(".water-loading svg").first()).toHaveCSS(
@@ -84,6 +84,7 @@ try {
   }
   for (const width of [1280, 800, 768, 320, 390]) {
     await page.setViewportSize({ width, height: 800 });
+    await expect(page.locator(".brand strong")).toHaveText("ARWater");
     await expect(page.locator("aside > .results + footer")).toContainText(
       "FSSP",
     );
@@ -107,7 +108,7 @@ try {
   }
   await page.getByLabel("Language / Idioma").selectOption("es");
   await expect(
-    page.getByRole("heading", { name: "Encuentra agua gratis" }),
+    page.getByRole("heading", { name: "Buscar agua potable" }),
   ).toBeVisible();
   await expect(page.getByRole("button", { name: "Acercar" })).toBeVisible();
   await page.locator(".installation summary").click();
@@ -126,16 +127,16 @@ try {
   });
   await page.getByLabel("Search water listings").fill("Isolated landmark");
   expect(searches).toBe(0);
-  await click("Find place");
+  await click("Search");
   await click("Near Local fixture");
   await expect(page.getByText(/distance from Local fixture/)).toBeVisible();
-  await click("Nearest water");
+  await click("Near me");
   await expect(page.getByText(/distance from your position/)).toBeVisible();
   expect(searches).toBe(1);
   await click("Clear search and distance");
   await click("Return to Fort Smith");
   await page.waitForTimeout(600);
-  for (const name of ["Public fountains", "Businesses"]) {
+  for (const name of ["Fountains", "Businesses"]) {
     await click(name);
     await expect(page.getByRole("button", { name })).toHaveAttribute(
       "aria-pressed",
@@ -143,9 +144,9 @@ try {
     );
   }
   await expect(page.getByText("Choose a location type")).toBeVisible();
-  await click("Public fountains");
+  await click("Fountains");
   await click("Businesses");
-  await expect(page.getByText("No verified locations yet")).toBeVisible();
+  await expect(page.getByText("No locations listed")).toBeVisible();
   await click("Zoom in");
   await level(14);
   await page.waitForTimeout(500);

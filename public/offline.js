@@ -20,7 +20,7 @@ language.addEventListener("change", () => {
 });
 if (es) {
   document.documentElement.lang = "es";
-  document.title = "Directorio guardado | Fort Smith Water Access";
+  document.title = "Directorio guardado | ARWater";
   document.querySelector("h1").textContent = "Directorio de agua guardado";
   element("sync").textContent = "Buscando lugares guardados…";
   document.querySelector(".warning p").textContent =
@@ -98,7 +98,7 @@ function render(items) {
     line(
       card,
       "p",
-      t("Hours · ", "Horario · ") +
+      t("Opening hours · ", "Horario · ") +
         (site.hours || t("Not recorded", "Sin datos")),
     );
     line(
@@ -110,7 +110,7 @@ function render(items) {
     line(
       card,
       "small",
-      t("Verified ", "Verificado el ") +
+      t("Last verified ", "Última verificación ") +
         format(site.verifiedAt) +
         " · " +
         (Date.now() >= Date.parse(site.dueAt)

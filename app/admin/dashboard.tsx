@@ -70,12 +70,11 @@ export default async function Dashboard({
       <div className="eyebrow">Administration</div>
       <h1>Water access overview</h1>
       <a href="/admin/engagement">
-        Problem reports, volunteers, points and schedule
+        Reports, volunteers and schedule
       </a>
       {error || !data?.counts ? (
         <div className="board" role="alert">
-          The dashboard couldn’t load. Check your access and the Phase 4
-          migration. <a href="/admin">Try again</a>
+          Dashboard unavailable. <a href="/admin">Try again</a>
         </div>
       ) : (
         <>

@@ -15,7 +15,7 @@ export function publicMetadata(
           alternates: { canonical: url },
           openGraph: {
             type: "website",
-            siteName: "Fort Smith Water Access",
+            siteName: "ARWater",
             title,
             description,
             url,
@@ -24,7 +24,7 @@ export function publicMetadata(
                 url: origin + "/icons/water-512.png",
                 width: 512,
                 height: 512,
-                alt: "Fort Smith Water Access",
+                alt: "ARWater",
               },
             ],
           },

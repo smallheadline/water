@@ -83,7 +83,7 @@ export function NavigationFeedback() {
   ) : null;
 }
 
-export function Submit({ children }: { children: string }) {
+export function Submit({ children }: { children: React.ReactNode }) {
   const { pending } = useFormStatus();
   return (
     <button className="save" disabled={pending}>

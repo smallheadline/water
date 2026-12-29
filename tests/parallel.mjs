@@ -2,6 +2,7 @@
 import EmbeddedPostgres from "../.next/pg-test/node_modules/embedded-postgres/dist/index.js";
 import assert from "node:assert/strict";
 import { install } from "./field-fixture.mjs";
+import { upgrade, application, intakeToken } from "./volunteer-fixture.mjs";
 import { resolve } from "node:path";
 const db = new EmbeddedPostgres({
   databaseDir: resolve(".next/pg-test/" + crypto.randomUUID()),
@@ -184,7 +185,7 @@ try {
       if (rows[0].blocked) return;
       await new Promise((resolve) => setTimeout(resolve, 10));
     }
-    throw Error("Expected concurrent username operation to wait");
+    throw Error("Expected concurrent operation to wait");
   }
   await choose(member, "OriginalName");
   const stale = await assignment();
@@ -217,6 +218,192 @@ try {
   );
   console.log(
     "Concurrent rename/reset, blocked handle reclaim and case-insensitive selection passed.",
+  );
+  await upgrade({ exec: (q) => observer.query(q) });
+  await Promise.all(clients.map((c) => c.query("set role anon")));
+  await Promise.all(
+    clients.map((c) =>
+      c.query("select apply_volunteer($1,$2,gen_random_uuid())", [
+        application,
+        intakeToken,
+      ]),
+    ),
+  );
+  await Promise.all(
+    clients.map((c) =>
+      c.query(
+        `set test.uid='${b}';set test.sid='${sid}';set role authenticated`,
+      ),
+    ),
+  );
+  const apps = (await admin.query("select recruitment() data")).rows[0].data
+    .applications;
+  assert.equal(apps.length, 1);
+  for (const decision of ["approve", "invite"]) {
+    const attempts = await Promise.allSettled(
+      clients.map((c) =>
+        c.query("select staff_decision($1,$2,'Isolated race')", [
+          apps[0].id,
+          decision,
+        ]),
+      ),
+    );
+    assert.equal(attempts.filter((x) => x.status === "fulfilled").length, 1);
+    for (const x of attempts)
+      if (x.status === "rejected")
+        assert.match(x.reason.message, /Invalid state/);
+  }
+  console.log(
+    "12 simultaneous applications, approvals and invitation claims produced one of each.",
+  );
+  // Hold real transactions open in both orders. The same gate covers role
+  // changes, delivery completion, rejection and claiming the volunteer grant.
+  await observer.query("reset role");
+  const delivery = clients[3];
+  await delivery.query("set role service_role");
+  const setApplicant = async (key, email) => {
+    const user = crypto.randomUUID(),
+      session = crypto.randomUUID();
+    await observer.query(
+      "insert into auth.users(id,email,encrypted_password) values ($1,$2,'fixture')",
+      [user, email],
+    );
+    await observer.query(
+      "insert into auth.sessions(id,user_id) values ($1,$2)",
+      [session, user],
+    );
+    await member.query(`set test.uid='${user}';set test.sid='${session}'`);
+    return {
+      user,
+      key,
+      ticket: (
+        await observer.query(
+          "select attempt from water_admin.applications where id=$1",
+          [key],
+        )
+      ).rows[0].attempt,
+    };
+  };
+  const decision = (db, key, op) =>
+    db.query("select staff_decision($1,$2,'Race review')", [key, op]);
+  const setup = async (n) => {
+    const email = "race" + n + "@example.invalid";
+    await observer.query("select apply_volunteer($1,$2,gen_random_uuid())", [
+      { ...application, email, reason: "Fixture reason " + n },
+      intakeToken,
+    ]);
+    const key = (
+      await observer.query(
+        "select id from water_admin.applications where email=$1",
+        [email],
+      )
+    ).rows[0].id;
+    await decision(admin, key, "approve");
+    await decision(admin, key, "invite");
+    return setApplicant(key, email);
+  };
+  const finish = ({ ticket, user }) =>
+    delivery.query("select invitation_result($1,$2) ok", [ticket, user]);
+  const complete = () =>
+    member.query(
+      "select complete_training(array['permission','measured','private','report'],true)",
+    );
+  const race = async (holder, first, waiter, second, denied) => {
+    await holder.query("begin");
+    await first();
+    const pending = denied ? assert.rejects(second(), denied) : second();
+    await waitForGate(waiter, holder);
+    await holder.query("commit");
+    await pending;
+  };
+  const one = await setApplicant(apps[0].id, application.email);
+  await race(
+    admin,
+    () => decision(admin, one.key, "reject"),
+    delivery,
+    () => finish(one),
+    /no rows/,
+  );
+  const two = await setup(2);
+  await race(
+    delivery,
+    () => finish(two),
+    admin,
+    () => decision(admin, two.key, "reject"),
+  );
+  await assert.rejects(complete(), /no rows/);
+  const three = await setup(3);
+  assert.equal((await finish(three)).rows[0].ok, true);
+  await race(
+    admin,
+    () => decision(admin, three.key, "reject"),
+    member,
+    complete,
+    /no rows/,
+  );
+  const four = await setup(4);
+  assert.equal((await finish(four)).rows[0].ok, true);
+  await race(
+    member,
+    complete,
+    admin,
+    () => decision(admin, four.key, "reject"),
+    /Invalid state/,
+  );
+  await assert.rejects(complete(), /no rows/);
+  const otherAdmin = clients[5];
+  await race(
+    admin,
+    () => decision(admin, four.user, "suspend"),
+    otherAdmin,
+    () => decision(otherAdmin, four.user, "revoke"),
+  );
+  await assert.rejects(decision(admin, four.user, "resume"), /Invalid access/);
+  await assert.rejects(member.query("select service_records()"), {
+    code: "42501",
+  });
+  const joining = await setup(5);
+  assert.equal((await finish(joining)).rows[0].ok, true);
+  await race(member, complete, admin, () =>
+    decision(admin, joining.user, "revoke"),
+  );
+  await assert.rejects(member.query("select service_records()"), {
+    code: "42501",
+  });
+  await assert.rejects(complete(), /no rows/);
+  await observer.query(
+    "update water_admin.applications set created=now()-interval '10 minutes'",
+  );
+  const five = await setup(6);
+  await race(
+    observer,
+    () =>
+      observer.query(
+        "update portal_roles set revoked_at=now() where user_id=$1",
+        [b],
+      ),
+    delivery,
+    () => finish(five),
+  );
+  assert.equal(
+    (
+      await observer.query(
+        "select state from water_admin.applications where id=$1",
+        [five.key],
+      )
+    ).rows[0].state,
+    "failed",
+  );
+  assert.equal(
+    (
+      await observer.query(
+        "select count(*)::int n from water_admin.training where version='v1'",
+      )
+    ).rows[0].n,
+    2,
+  );
+  console.log(
+    "Rejection vs delivery and completion, suspension vs revocation, revoked sender and replay passed.",
   );
 } finally {
   await Promise.all(clients.map((c) => c.end()));

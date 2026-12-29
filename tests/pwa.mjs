@@ -16,8 +16,8 @@ try {
   const manifest = await (
     await page.request.get("/manifest.webmanifest")
   ).json();
-  expect(manifest.name).toBe("Fort Smith Water Access");
-  expect(manifest.short_name).toBe("FS Water");
+  expect(manifest.name).toBe("ARWater");
+  expect(manifest.short_name).toBe("ARWater");
   expect(manifest.display).toBe("standalone");
   expect(manifest.start_url).toBe("/");
   expect(manifest.icons.filter((i) => i.purpose === "maskable")).toHaveLength(
@@ -165,7 +165,7 @@ try {
   mode = "empty";
   await context.setOffline(false);
   await page.getByRole("link", { name: "Retry live directory" }).click();
-  await expect(page.getByText("No verified locations yet")).toBeVisible();
+  await expect(page.getByText("No locations listed")).toBeVisible();
   await expect.poll(async () => (await snapshot()).items.length).toBe(0);
   await context.setOffline(true);
   await page.goto("/offline.html");

@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: Props) {
   if (!site) return { title: "Listing unavailable", robots: { index: false } };
   return publicMetadata(
     locationPath(site.id),
-    site.name + " | Fort Smith Water Access",
+    site.name + " | ARWater",
     "Check the latest reported status, hours and access instructions before visiting.",
   );
 }

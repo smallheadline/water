@@ -12,10 +12,9 @@ import {
 } from "lucide-react";
 import { member, localDate, type Summary } from "./member";
 import { progression } from "../../lib/progress";
-import { listSites } from "../../lib/directory";
+import { schedule } from "./schedule";
 import { Suspense } from "react";
 import { Skeleton } from "../ui";
-import { opportunities } from "../../lib/water";
 
 export function Avatar({
   username,
@@ -72,7 +71,7 @@ export function Standing({ user }: { user: Summary }) {
           </small>
         </>
       ) : (
-        <p role="status">Highest level reached!</p>
+        <p role="status">Highest level reached</p>
       )}
       <p>Member since {localDate(user.since)}</p>
       <p>
@@ -81,12 +80,12 @@ export function Standing({ user }: { user: Summary }) {
       <h3>Achievements</h3>
       {p.level > prior.level && (
         <p role="status" className="milestone">
-          Level reached this week · {p.title}!
+          New level this week · {p.title}
         </p>
       )}
       {p.badges.length > prior.badges.length && (
         <p role="status" className="milestone">
-          Badge earned in the last seven days · {p.badges.at(-1)}!
+          Badge this week · {p.badges.at(-1)}
         </p>
       )}
       {p.badges.length ? (
@@ -103,7 +102,7 @@ export function Standing({ user }: { user: Summary }) {
             ))}
         </div>
       ) : (
-        <p>Your first credited source earns a badge.</p>
+        <p>No badges yet.</p>
       )}
     </section>
   );
@@ -148,9 +147,9 @@ export async function Personal() {
   );
 }
 async function Opportunities() {
-  const sites = await listSites().catch(() => null);
-  if (!sites) return <p role="alert">Fieldwork list unavailable.</p>;
-  const due = opportunities(sites);
+  const due = await schedule();
+  if (!due) return <p role="alert">Fieldwork list unavailable.</p>;
+
   return (
     <div>
       <h2>Fieldwork · Next 14 days</h2>
@@ -164,7 +163,7 @@ async function Opportunities() {
           {s.name} ·{" "}
           {s.operationalStatus !== "working"
             ? "Check condition"
-            : "Due " + localDate(s.dueAt)}
+            : "Target " + localDate(s.targetAt)}
         </p>
       ))}
       <small>
@@ -189,6 +188,7 @@ export function VolunteerTools({ admin }: { admin: boolean }) {
           <Files />
           My submissions
         </a>
+        <a href="/volunteer/service">Service hours</a>
         <a href="/volunteer/profile">
           <UserRound />
           Profile & privacy

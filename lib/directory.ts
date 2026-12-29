@@ -19,7 +19,8 @@ export function serverClient(token?: string) {
       detectSessionInUrl: false,
     },
     global: {
-      fetch: (input, init) => fetch(input, { ...init, cache: "no-store" }),
+      fetch: (input, init) =>
+        fetch(input, { ...init, cache: "no-store", redirect: "error" }),
     },
   });
 }

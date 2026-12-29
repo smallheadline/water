@@ -69,7 +69,6 @@
   border: 1px solid #d6e2ef;
   padding: 16px;
   border-radius: var(--radius);
-  box-shadow: var(--shadow);
 }
 .admin-stats a {
   display: block;
@@ -151,7 +150,7 @@
   display: block;
   border: 1px solid #899fb9;
   background: white;
-  border-radius: 10px;
+  border-radius: 4px;
   min-height: 48px;
   padding: 10px;
   font: 400 16px/1.45 var(--font);
@@ -177,7 +176,7 @@
 }
 .save {
   padding: 14px;
-  border-radius: 10px;
+  border-radius: 4px;
 }
 .save:disabled {
   opacity: 0.6;
@@ -187,7 +186,7 @@
 }
 .admin-alert,
 .admin-body [role="alert"] {
-  border-radius: 10px;
+  border-radius: 4px;
   padding: 12px;
   background: #fff1dc;
   color: #804000;
@@ -239,7 +238,6 @@
 }
 
 .admin-shell header {
-  box-shadow: var(--shadow);
 }
 .admin-shell .admin-brand,
 .admin-shell nav a {
@@ -269,7 +267,6 @@
 }
 .admin-stats a:hover {
   border-color: #7eb2ed;
-  box-shadow: 0 4px 14px #126cd519;
 }
 .admin-body section.board > h2 {
   border-bottom: 1px solid var(--line);
@@ -280,7 +277,7 @@
   border-top: none;
 }
 .board .queue-row {
-  border-radius: 8px;
+  border-radius: 4px;
   padding-inline: 8px;
 }
 .review-grid > * {
@@ -297,7 +294,7 @@
   min-height: 104px;
 }
 .board img {
-  border-radius: 12px;
+  border-radius: 4px;
 }
 @media (min-width: 920px) {
   .admin-body {
