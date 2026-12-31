@@ -8,6 +8,9 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 export const metadata: Metadata = {
+  verification: {
+    google: "QsKjmhf1xWhV931r-5jRXm4Pk9yeke8VjgNS8uhEF6I",
+  },
   applicationName: "ARWater",
   appleWebApp: { capable: true, title: "ARWater", statusBarStyle: "default" },
   icons: {
