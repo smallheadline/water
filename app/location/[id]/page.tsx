@@ -16,11 +16,16 @@ const lookup = cache(async (id: string) => {
 export async function generateMetadata({ params }: Props) {
   const site = await lookup((await params).id);
   if (!site) return { title: "Listing unavailable", robots: { index: false } };
-  return publicMetadata(
-    locationPath(site.id),
-    site.name + " | ARWater",
-    "Check the latest reported status, hours and access instructions before visiting.",
-  );
+const sourceType =
+  site.kind === "fountain"
+    ? "Public Drinking Fountain"
+    : "Free Water Refill Location";
+
+return publicMetadata(
+  locationPath(site.id),
+  `${site.name} - ${sourceType} | Fort Smith, AR`,
+  `Find ${site.name}, a ${sourceType.toLowerCase()} in Fort Smith, Arkansas. Check current availability, accessibility, hours and inspection information on ARWater.`,
+);
 }
 export default async function LocationPage({ params }: Props) {
   const site = await lookup((await params).id);
