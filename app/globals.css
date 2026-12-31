@@ -999,3 +999,159 @@ a[href]:active {
 .program [role="alert"] {
   color: #982d18;
 }
+
+/* Use the same shape and contrast on the map and in its key. */
+[data-water="available"] {
+  --marker: #087348;
+}
+[data-water="seasonal"] {
+  --marker: #145bc1;
+}
+[data-water="broken"] {
+  --marker: #b9242c;
+}
+[data-water="unconfirmed"] {
+  --marker: #ffbf36;
+  --ink-marker: #362100;
+}
+.pin[data-water],
+.water-filter span {
+  background: var(--marker);
+  color: var(--ink-marker, white);
+  font-weight: 800;
+  border-radius: 50%;
+}
+.pin[data-water] {
+  font-size: 19px;
+  box-shadow: 0 1px 4px #10294470;
+}
+.water-filter {
+  margin-top: 10px;
+}
+.water-filter select {
+  width: 100%;
+  min-height: 42px;
+  border: 1px solid var(--line);
+  background: white;
+  padding: 6px;
+}
+.water-filter ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+  margin-top: 8px;
+  font-size: 13px;
+}
+.water-filter li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.water-filter span {
+  display: grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+}
+
+/* Field controls and the shared map key */
+[data-water] svg {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+[data-water="seasonal"] svg {
+  stroke-width: 2.1;
+}
+.pin[data-water] {
+  padding: 4px;
+  display: grid;
+  place-items: center;
+}
+.water-filter span {
+  width: 22px;
+  height: 22px;
+  padding: 2px;
+}
+.water-filter small {
+  display: block;
+  margin-top: 5px;
+  color: #39516a;
+}
+.visit-progress,
+.visit-summary,
+.corrections {
+  background: #fff;
+  border-left: 4px solid var(--blue);
+  padding: 14px 16px;
+  display: grid;
+  gap: 7px;
+  font-size: 16px;
+  line-height: 1.5;
+}
+.visit-progress progress {
+  width: 100%;
+  height: 12px;
+  accent-color: #075bb6;
+}
+.field .visit-summary h2 {
+  font-size: 19px;
+  font-weight: 700;
+}
+.field .field-error {
+  display: block;
+  color: #9d240e;
+  font-weight: 600;
+  margin-top: 5px;
+}
+.field :user-invalid {
+  border-color: #a72b13 !important;
+}
+.field .history-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.history-tabs a,
+.field .blank a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 10px;
+  background: white;
+  border: 1px solid var(--line);
+}
+.history-tabs a[aria-current] {
+  background: var(--blue);
+  color: white;
+  text-decoration: none;
+}
+.field .corrections {
+  background: #fff6e5;
+  border-color: #964400;
+  margin-top: 12px;
+  white-space: pre-wrap;
+}
+.field :is(input, select, textarea, button) {
+  scroll-margin-block: 60px;
+}
+.field .transfer {
+  padding: 12px;
+  background: white;
+  overflow-wrap: anywhere;
+}
+.field .transfer progress {
+  width: 100%;
+}
+.field .pin-canvas {
+  height: clamp(230px, 45svh, 400px);
+  border: 1px solid var(--line);
+}
+.field .pin-canvas .maplibregl-ctrl-group button {
+  height: 42px;
+  width: 42px;
+}

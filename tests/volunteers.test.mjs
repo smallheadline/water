@@ -273,7 +273,11 @@ test("targets prioritize routine checks without changing verification deadlines"
     verifiedAt: new Date(now - n * 86400000).toISOString(),
     dueAt: new Date(now + (90 - n) * 86400000).toISOString(),
     operationalStatus: "working",
+    classification: "available",
     needsReinspection: false,
+    kind: "business",
+    freeWithoutPurchase: true,
+    potableWaterConfirmed: true,
   });
   const list = opportunities([site(0), site(14), site(25)], now);
   assert.equal(list.length, 2);

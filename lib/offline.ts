@@ -15,9 +15,16 @@ export async function saveDirectory(rows: Site[], syncedAt: string) {
       verifiedAt,
       dueAt,
       operationalStatus,
+      potableWaterConfirmed,
+      nonpotable,
+      seasonalConfirmed,
     } = row;
     if (
-      !row.potableWaterConfirmed ||
+      ![nonpotable, potableWaterConfirmed, seasonalConfirmed].every(
+        (flag) => typeof flag === "boolean",
+      ) ||
+      (nonpotable && potableWaterConfirmed) ||
+      (kind === "business" && (!row.potableWaterConfirmed || row.nonpotable)) ||
       !row.freeWithoutPurchase ||
       !(
         kind === "business" ||
@@ -43,10 +50,13 @@ export async function saveDirectory(rows: Site[], syncedAt: string) {
       verifiedAt,
       dueAt,
       operationalStatus,
+      potableWaterConfirmed,
+      nonpotable,
+      seasonalConfirmed,
     };
   });
-  const cache = await caches.open("fs-water-directory-v1");
-  const key = "/offline-directory.json";
+  const cache = await caches.open("fs-water-directory-v2");
+  const key = "/offline-directory-v2.json";
   const previous = await cache.match(key);
   if (previous && (await previous.json()).syncedAt > syncedAt) return true;
   // A successful empty result also replaces previously published locations.

@@ -22,13 +22,18 @@ export async function saveReview(previous: string, form: FormData) {
     material: form.get("material") === "on",
     distinct_site:
       action.data === "approve" && form.get("distinct_site") === "on",
+    seasonal_confirmed: form.has("seasonal_confirmed"),
     potable: form.get("potable") === "on",
-    free: form.get("free") === "on",
+    free: form.get("free") === "on" || form.get("public_access") === "on",
+    public_access: form.get("public_access") === "on",
     participation: form.get("participation") === "on",
     fresh_photo: form.get("fresh_photo") === "on",
   };
   for (const field of [
     "notes",
+    "feedback",
+    "seasonal_evidence",
+    "access_evidence",
     "distinct_reason",
     "revision",
     "geography",
@@ -41,11 +46,17 @@ export async function saveReview(previous: string, form: FormData) {
     "operating_hours",
     "accessibility",
     "days",
+    "potability",
     "operational_status",
   ]) {
     const value = form.get(field);
     if (typeof value === "string") p_input[field] = value.trim();
   }
+  if (
+    (action.data === "reject" || action.data === "suspend") &&
+    !form.has("intent")
+  )
+    return "Confirm this action before saving.";
   const { error, data } = await client.rpc(
     review ? "admin_review" : "admin_manage",
     {
@@ -56,10 +67,14 @@ export async function saveReview(previous: string, form: FormData) {
     },
   );
   if (error || !data) {
+    if (error?.message === "Seasonal closure evidence required")
+      return "Document the source of the closure confirmation.";
     if (error?.message === "Possible duplicate location")
       return "Possible duplicate. Compare existing locations. Only override for a physically distinct source and explain how you verified it.";
     if (error?.code === "PT422")
       return "A name or address change requires a new field reinspection. Only case and whitespace corrections are allowed here.";
+    if (error?.message === "Fresh inspection required")
+      return "A fresh inspection is required to confirm renewed flow or extend an expired deadline.";
     if (error?.code === "PT412")
       return "Complete a current reinspection after suspension before restoring this site.";
     if (error?.message === "Fresh fountain photograph required")

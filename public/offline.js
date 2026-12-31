@@ -34,7 +34,7 @@ if (es) {
     "Información sobre agua gratuita de FSSP · Fort Smith, Arkansas";
 }
 const conditions = {
-  working: t("Working", "En servicio"),
+  working: t("Water flowed", "Salía agua"),
   broken: t("Out of service", "Fuera de servicio"),
   seasonal_unavailable: t(
     "Seasonally unavailable",
@@ -92,7 +92,22 @@ function render(items) {
       card,
       "strong",
       t("Last reported · ", "Último informe · ") +
-        (conditions[site.operationalStatus] || conditions.unknown),
+        (site.operationalStatus === "seasonal_unavailable" &&
+        !site.seasonalConfirmed
+          ? t(
+              "Suspected seasonal closure · Unconfirmed",
+              "Posible cierre estacional · Sin confirmar",
+            )
+          : conditions[site.operationalStatus] || conditions.unknown) +
+        " · " +
+        (site.nonpotable
+          ? t("Nonpotable · Do not drink", "Agua no potable · No beber")
+          : site.potableWaterConfirmed
+            ? t(
+                "Potability previously confirmed",
+                "Potabilidad confirmada anteriormente",
+              )
+            : t("Potability unconfirmed", "Potabilidad sin confirmar")),
     );
     line(card, "p", t("Access · ", "Acceso · ") + site.directions);
     line(
@@ -137,12 +152,23 @@ function render(items) {
 }
 async function showDirectory() {
   try {
-    const snapshot = await caches.match("/offline-directory.json", {
-      cacheName: "fs-water-directory-v1",
+    const snapshot = await caches.match("/offline-directory-v2.json", {
+      cacheName: "fs-water-directory-v2",
     });
     if (!snapshot) throw Error();
     const { items, syncedAt } = await snapshot.json();
-    if (!Array.isArray(items) || !Number.isFinite(Date.parse(syncedAt)))
+    if (
+      !Array.isArray(items) ||
+      !Number.isFinite(Date.parse(syncedAt)) ||
+      items.some(
+        (site) =>
+          ![
+            site.nonpotable,
+            site.potableWaterConfirmed,
+            site.seasonalConfirmed,
+          ].every((flag) => typeof flag === "boolean"),
+      )
+    )
       throw Error();
     element("sync").textContent =
       t("Last synced ", "Última actualización ") +

@@ -35,6 +35,7 @@ const inspection = {
   measured_latitude: 0,
   measured_longitude: 0,
   measured_accuracy_m: 7.5,
+  measured_at: new Date().toISOString(),
   photo_count: 1,
   potable_water_confirmed: true,
   free_without_purchase: true,
@@ -159,7 +160,10 @@ const mock = createServer(async (req, res) => {
       req.headers["x-upsert"] === "false";
     return send({ Key: "private" });
   }
-  if (req.url.startsWith("/rest/v1/water_locations")) {
+  if (
+    req.url.startsWith("/rest/v1/water_locations") ||
+    req.url.startsWith("/rest/v1/rpc/water_infrastructure_v2")
+  ) {
     const fields =
       new URL(req.url, "http://localhost").searchParams
         .get("select")
@@ -182,6 +186,33 @@ const mock = createServer(async (req, res) => {
     )
       return send({}, 403);
     publicReads++;
+    if (publicFixture === "transition") {
+      if (new URL(req.url, "http://localhost").searchParams.has("id"))
+        return send([]);
+      const site = {
+        kind: "fountain",
+        field_verified: true,
+        free_without_purchase: true,
+        latitude: 0,
+        longitude: 0,
+        operational_status: "working",
+        potable_water_confirmed: true,
+        verified_at: inspection.created_at,
+        reinspection_interval_days: 90,
+        nonpotable: false,
+        seasonal_confirmed: false,
+        overdue: false,
+        classification: "unconfirmed",
+      };
+      return send([
+        { ...site, id: "1", classification: "available" },
+        { ...site, id: "2", potable_water_confirmed: false },
+        { ...site, id: "3", potable_water_confirmed: false, nonpotable: true },
+        { ...site, id: "4", operational_status: "unknown" },
+        { ...site, id: "5", overdue: true },
+        { ...site, id: "6" }, // Server veto despite seemingly positive observations.
+      ]);
+    }
     if (publicFixture) {
       const filter = new URL(req.url, "http://localhost").searchParams.get(
         "id",
@@ -197,6 +228,10 @@ const mock = createServer(async (req, res) => {
             accessibility: "Test access",
             operating_hours: "Original text",
             operational_status: "broken",
+            nonpotable: false,
+            seasonal_confirmed: false,
+            classification: "broken",
+            overdue: false,
             latitude: 0,
             longitude: 0,
             gps_accuracy_m: 2,
@@ -228,6 +263,7 @@ const mock = createServer(async (req, res) => {
   if (req.url === "/rest/v1/rpc/water_impact")
     return send({
       sources: 0,
+      available: 0,
       working: 0,
       broken: 0,
       seasonal: 0,
@@ -356,6 +392,7 @@ const mock = createServer(async (req, res) => {
       schedule: [],
       impact: {
         sources: 0,
+        available: 0,
         working: 0,
         broken: 0,
         seasonal: 0,
@@ -418,14 +455,23 @@ const mock = createServer(async (req, res) => {
                   status: "approved",
                 },
               }
-            : inspection,
+            : {
+                ...inspection,
+                operational_status: "seasonal_unavailable",
+                seasonal_basis: "suspected",
+                potable_water_confirmed: false,
+                free_without_purchase: false,
+              },
       );
     if (
       req.url.endsWith("admin_review") &&
       args.p_input.confirmed &&
       args.p_input.method &&
       args.p_input.geography &&
-      (args.p_action === "approve" ||
+      ((args.p_action === "approve" &&
+        args.p_input.potability === "unknown" &&
+        args.p_input.public_access &&
+        args.p_input.access_evidence) ||
         (args.p_action === "reinspect" &&
           args.p_input.potable &&
           args.p_input.free &&
@@ -452,6 +498,10 @@ const mock = createServer(async (req, res) => {
         stored &&
         sealed &&
         fields.measured_accuracy_m === 7.5 &&
+        fields.seasonal_basis === "suspected" &&
+        fields.operational_status === "seasonal_unavailable" &&
+        fields.potable_water_confirmed === false &&
+        fields.free_without_purchase === true &&
         fields.latitude !== fields.measured_latitude &&
         !("status" in fields) &&
         !("submitted_by" in fields) &&
@@ -459,6 +509,16 @@ const mock = createServer(async (req, res) => {
         fields.photo_paths[0].startsWith(profile.id + "/");
       return send(null, 201);
     }
+    const params = new URL(req.url, "http://localhost").searchParams;
+    if (params.get("status") === "eq.rejected")
+      return send([
+        {
+          ...inspection,
+          status: "rejected",
+          volunteer_feedback: "Fixture correction instructions",
+          reinspection_of: locationID,
+        },
+      ]);
     return send([]);
   }
   if (req.url.startsWith("/rest/v1/portal_roles?"))
@@ -534,7 +594,22 @@ try {
     await page.getByRole("button", { name: "Sign in" }).click();
   };
   if (process.argv.includes("--isolated-suite")) {
+    publicFixture = "transition";
+    const legacyResponse = await fetch(origin + "/api/locations");
+    expect(legacyResponse.headers.get("cache-control")).toContain("no-store");
+    expect((await legacyResponse.json()).map((s) => s.id)).toEqual(["1"]);
+    const v2 = await (await fetch(origin + "/api/v2/locations")).json();
+    expect(v2).toHaveLength(6);
+    expect(
+      v2.filter((s) => s.classification === "available").map((s) => s.id),
+    ).toEqual(["1"]);
+    expect(v2.find((s) => s.id === "3").nonpotable).toBe(true);
     publicFixture = true;
+    expect(await (await fetch(origin + "/api/locations")).json()).toEqual([]);
+    const infrastructure = await (
+      await fetch(origin + "/api/v2/locations")
+    ).json();
+    expect(infrastructure[0].classification).toBe("broken");
     const { distribution } = await import("./distribution.mjs");
     await distribution(browser, origin, locationID, () => {
       publicFixture = false;
@@ -700,7 +775,10 @@ try {
   await visit("/volunteer/collect", "/volunteer/collect");
   const button = (name) =>
     page.getByRole("button", { name, exact: true }).click({ timeout: 5000 });
+  await expect(page.getByLabel("Source type")).toHaveValue("");
+  await expect(page.locator("select[name=kind] option").first()).toBeDisabled();
   await page.getByLabel("Source type").selectOption("business");
+  await expect(page.locator("option[value=suspected]")).toHaveCount(0);
   await expect(page.getByText(/representative confirmed/)).toBeVisible();
   await page.getByLabel("Source type").selectOption("fountain");
   await button("Capture GPS");
@@ -731,11 +809,44 @@ try {
     mimeType: "image/jpeg",
     buffer: sample,
   });
+  const condition = page.locator('[name="operational_status"]');
+  const quality = page.locator('[name="potable_water_confirmed"]');
+  await expect(quality).toHaveValue("");
+  await expect(condition).toHaveValue("");
+  await expect(condition.locator("option").first()).toBeDisabled();
+  await button("Submit for review");
+  await expect(
+    page.getByText("Choose a water finding.", { exact: true }),
+  ).toBeVisible();
+  await condition.selectOption("broken");
+  await expect(
+    page.getByRole("textbox", { name: /Evidence of malfunction/ }),
+  ).toBeVisible();
+  await condition.selectOption("suspected");
+  await quality.selectOption("unknown");
+  await page.locator("select[name=free_without_purchase]").selectOption("yes");
+  await page
+    .locator("textarea[name=inspection_notes]")
+    .fill("Isolated cold weather observation");
+  await expect(page.locator(".visit-summary")).toContainText(
+    "Suspected seasonal closure",
+  );
+  await expect(page.getByText("5 of 5 sections complete")).toBeVisible();
   await button("Submit for review");
   await expect(page.getByText(/Photo upload failed/)).toBeVisible();
+  await expect(condition).toHaveValue("suspected");
+  await expect(page.locator("textarea[name=inspection_notes]")).toHaveValue(
+    "Isolated cold weather observation",
+  );
   await button("Submit for review");
   await expect(page).toHaveURL(origin + "/volunteer/submissions?saved=yes");
   expect(received).toBe(true);
+  await page.getByRole("link", { name: "Rejected", exact: true }).click();
+  await page.locator(".field details summary").click();
+  await expect(page.getByText("Fixture correction instructions")).toBeVisible();
+  await expect(
+    page.getByText("Reinspect this location on site"),
+  ).toHaveAttribute("href", new RegExp(locationID));
   console.log(
     "Passed private field guards, mobile GPS, adjustable pin, upload failure, retry and inspection request.",
   );
@@ -749,7 +860,7 @@ try {
     );
   expect(publicReads).toBeGreaterThan(before);
   await page.route(
-    "**/api/locations",
+    "**/api/v2/locations",
     (r) =>
       r.fulfill({
         json: [
@@ -762,9 +873,13 @@ try {
             fieldVerified: true,
             freeWithoutPurchase: true,
             potableWaterConfirmed: true,
+            nonpotable: false,
+            seasonalConfirmed: false,
             operationalStatus: "working",
+            classification: "available",
             coordinates: [0, 0],
             verifiedAt: inspection.created_at,
+            dueAt: new Date(Date.now() + 86400000).toISOString(),
           },
         ],
       }),
@@ -814,7 +929,7 @@ try {
   expect(delivered).toBe(true);
   expect(await page.content()).not.toContain(invitationKey);
   const csv = await page.request.get("/admin/engagement/export");
-  expect(await csv.text()).toContain("Currently verified,0");
+  expect(await csv.text()).toContain("Recorded infrastructure,0");
   await visit("/admin", "/admin");
   await expect(
     page.getByRole("heading", { name: "Water access overview" }),
@@ -876,16 +991,54 @@ try {
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
+  await page.locator(".photo-zoom").click();
+  await expect(page.locator(".photo-zoom")).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
+  await expect(page.locator(".classification-preview")).toContainText(
+    "Unconfirmed",
+  );
+  await page.locator("[name=seasonal_confirmed]").check();
+  await expect(page.locator("[name=seasonal_evidence]")).toHaveJSProperty(
+    "required",
+    true,
+  );
+  await page.locator("[name=seasonal_evidence]").fill("Isolated notice");
+  await page.locator('[name="public_access"]').check();
+  await page.locator('[name="access_evidence"]').fill("Test only");
+  await expect(page.locator(".classification-preview")).toContainText(
+    "Seasonally unavailable",
+  );
+  await page.locator("[name=seasonal_confirmed]").uncheck();
+  await page.locator("[name=action]").selectOption("reject");
+  await expect(page.locator("[name=feedback]")).toHaveJSProperty(
+    "required",
+    true,
+  );
+  await expect(page.locator("[name=intent]")).toHaveJSProperty(
+    "required",
+    true,
+  );
+  await page.locator("[name=action]").selectOption("approve");
   await page.locator('[name="method"]').fill("Isolated measurement");
   await page.locator('[name="notes"]').fill("Isolated browser test");
   await page.locator('[name="geography"]').fill("Isolated boundary test");
   await page.locator('[name="confirmed"]').check();
+  await page.locator('[name="potability"]').selectOption("unknown");
+  await page.locator('[name="public_access"]').check();
+  await page.locator('[name="access_evidence"]').fill("Isolated test evidence");
   await button("Approve and publish");
   await expect(page).toHaveURL(
     origin + "/admin/location/" + locationID + "?done=approve",
   );
   expect(adminWrites).toBe(1);
   await expect(page.locator('[name="days"]')).toHaveAttribute("max", "90");
+  await page.locator("select[name=action]").selectOption("suspend");
+  await expect(page.locator("[name=intent]")).toHaveJSProperty(
+    "required",
+    true,
+  );
   await page.getByText("Start a new field reinspection").click();
   await expect(
     page.getByRole("heading", { name: "Field reinspection" }),
@@ -962,10 +1115,10 @@ try {
       return entries;
     });
     expect(cached).toContain("/offline.html");
-    expect(cached).toContain("/offline-directory.json");
+    expect(cached).toContain("/offline-directory-v2.json");
     for (const path of cached)
       expect(path).toMatch(
-        /^\/(offline\.(html|js|css)|manifest\.webmanifest|icons\/[a-z]+-\d+\.png|offline-directory\.json)$/,
+        /^\/(offline\.(html|js|css)|manifest\.webmanifest|icons\/[a-z]+-\d+\.png|offline-directory-v2\.json)$/,
       );
     for (const script of ["tests/map.mjs", "tests/pwa.mjs", "tests/live.mjs"]) {
       const test = spawn(

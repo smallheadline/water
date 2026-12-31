@@ -4,7 +4,7 @@ import { useState, useRef, useEffect } from "react";
 import { LocateFixed, Plus, Minus, House } from "lucide-react";
 import { LoadingWater } from "./ui";
 import { useLanguage } from "./language";
-import type { Site } from "../lib/water";
+import { classification, statuses, type Site } from "../lib/water";
 const center: [number, number] = [-94.4205, 35.375];
 export default function WaterMap({
   sites,
@@ -21,7 +21,7 @@ export default function WaterMap({
   device?: [number, number];
   onLocate?: (point?: [number, number]) => void;
 }) {
-  const { t } = useLanguage();
+  const { t, status, es } = useLanguage();
   const root = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<maplibre.Map>();
   const [notice, setNotice] = useState("");
@@ -89,15 +89,30 @@ export default function WaterMap({
     const markers = sites.map((site) => {
       const element = document.createElement("button");
       element.className = "pin";
-      element.ariaLabel = site.name;
-      element.textContent = site.kind === "business" ? "B" : "F";
+      const state = classification(site);
+      element.dataset.water = state;
+      element.ariaLabel = [
+        site.name,
+        site.kind === "business"
+          ? t("Business", "Negocio")
+          : t("Fountain", "Fuente"),
+        status(site),
+      ].join(", ");
+      const ns = "http://www.w3.org/2000/svg";
+      const svg = document.createElementNS(ns, "svg");
+      svg.setAttribute("aria-hidden", "true");
+      svg.setAttribute("viewBox", "0 0 24 24");
+      const path = document.createElementNS(ns, "path");
+      path.setAttribute("d", statuses[state][2]);
+      svg.append(path);
+      element.append(svg);
       element.onclick = () => select(site);
       return new maplibre.Marker({ element })
         .setLngLat(site.coordinates)
         .addTo(map);
     });
     return () => markers.forEach((marker) => marker.remove());
-  }, [sites, map, select]);
+  }, [sites, map, select, es]);
   useEffect(() => {
     if (place && map) {
       const marker = new maplibre.Marker({ color: "#803bbb" })

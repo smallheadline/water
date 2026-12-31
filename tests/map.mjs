@@ -13,6 +13,7 @@ try {
       r.fulfill({
         json: {
           sources: 0,
+          available: 0,
           working: 0,
           broken: 0,
           seasonal: 0,
@@ -48,7 +49,7 @@ try {
   const pending = new Promise((resolve) => {
     release = resolve;
   });
-  await page.route("**/api/locations", async (route) => {
+  await page.route("**/api/v2/locations", async (route) => {
     await pending;
     await route.fulfill({ json: { error: "unavailable" } });
   });
@@ -67,7 +68,9 @@ try {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   release();
   await expect(page.getByText("Locations unavailable")).toBeVisible();
-  await page.route("**/api/locations", (route) => route.fulfill({ json: [] }));
+  await page.route("**/api/v2/locations", (route) =>
+    route.fulfill({ json: [] }),
+  );
   await page.getByRole("button", { name: "Try again" }).click();
   const click = (name) =>
     page.getByRole("button", { name, exact: true }).click({ timeout: 4000 });
@@ -76,9 +79,9 @@ try {
   await level(13);
   if (process.env.ISOLATED_MAP === "1") {
     await page.locator(".impact summary").click();
-    await expect(page.locator(".impact")).toContainText("0 verified working");
+    await expect(page.locator(".impact")).toContainText("0 available");
     await expect(page.locator(".impact")).toContainText(
-      "0 broken · 0 seasonally unavailable · 0 status unknown",
+      "0 out of service · 0 seasonally unavailable · 0 unconfirmed",
     );
     await page.locator(".impact summary").click();
   }
@@ -165,6 +168,83 @@ try {
   await page.context().clearPermissions();
   await click("My location");
   await expect(page.locator(".notice")).toContainText("denied");
+  if (process.env.ISOLATED_MAP === "1") {
+    const fixtures = [
+      "working",
+      "seasonal_unavailable",
+      "broken",
+      "seasonal_unavailable",
+      "working",
+    ].map((operationalStatus, i) => ({
+      id: crypto.randomUUID(),
+      name: "Test " + i,
+      address: "Isolated",
+      directions: "Fixture",
+      kind: "fountain",
+      coordinates: [-94.42 + i * 0.001, 35.375],
+      fieldVerified: true,
+      freeWithoutPurchase: true,
+      operationalStatus,
+      classification: [
+        "available",
+        "seasonal",
+        "broken",
+        "unconfirmed",
+        "unconfirmed",
+      ][i],
+      seasonalConfirmed: i === 1,
+      nonpotable: i === 4,
+      potableWaterConfirmed: i === 0,
+      verifiedAt: new Date().toISOString(),
+      dueAt: new Date(Date.now() + 86400000).toISOString(),
+      hours: null,
+      accessibility: null,
+    }));
+    await page.route("**/api/v2/locations", (r) =>
+      r.fulfill({ json: fixtures }),
+    );
+    await page.reload();
+    await expect(page.locator(".pin")).toHaveCount(5);
+    await expect(
+      page.locator(".pin[data-water=seasonal] svg path"),
+    ).toHaveCount(1);
+    await expect(
+      page.locator(".water-filter [data-water=seasonal] svg path"),
+    ).toHaveCount(1);
+    const filter = page.getByLabel("Water availability");
+    for (const [status, label] of Object.entries({
+      available: "Available",
+      seasonal: "Seasonally unavailable",
+      broken: "Out of service",
+      unconfirmed: "Unconfirmed",
+    })) {
+      await filter.selectOption(status);
+      await expect(page.locator(".pin")).toHaveCount(
+        status === "unconfirmed" ? 2 : 1,
+      );
+      await expect(page.locator(".pin").first()).toHaveAttribute(
+        "aria-label",
+        new RegExp(label),
+      );
+      await expect(page.locator(".site-row").first()).toContainText(label);
+    }
+    await expect(page.locator(".site-row").first()).toContainText(
+      "Suspected seasonal closure",
+    );
+    await expect(page.locator(".site-row").last()).toContainText(
+      "Do not drink",
+    );
+    await page.getByLabel("Language / Idioma").selectOption("es");
+    await expect(page.locator(".pin").first()).toHaveAttribute(
+      "aria-label",
+      /Sin confirmar.*Posible cierre estacional/,
+    );
+    await expect(page.locator(".pin").last()).toHaveAttribute(
+      "aria-label",
+      /Sin confirmar.*No beber/,
+    );
+    await page.getByLabel("Language / Idioma").selectOption("en");
+  }
   expect(errors).toEqual([]);
   console.log(
     "Passed responsive layout, attribution, About, filters, zoom, simulated GPS, home and permission denial",

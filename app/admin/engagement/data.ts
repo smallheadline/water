@@ -2,7 +2,7 @@ import { administrator } from "../access";
 type Data = {
   impact: {
     sources: number;
-    working: number;
+    available: number;
     broken: number;
     seasonal: number;
     unknown: number;
@@ -47,11 +47,11 @@ export async function engagement() {
 }
 export function metrics(d: Data) {
   return {
-    "Currently verified": d.impact.sources,
-    "Verified working": d.impact.working,
-    "Verified broken": d.impact.broken,
-    "Verified seasonally unavailable": d.impact.seasonal,
-    "Verified status unknown": d.impact.unknown,
+    "Recorded infrastructure": d.impact.sources,
+    "Available drinking water": d.impact.available,
+    "Out of service": d.impact.broken,
+    "Seasonally unavailable": d.impact.seasonal,
+    Unconfirmed: d.impact.unknown,
     Fountains: d.impact.fountains,
     Businesses: d.impact.businesses,
     "Completed reinspections": d.impact.visits,

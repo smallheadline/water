@@ -12,10 +12,12 @@ import {
   MapPinned,
 } from "lucide-react";
 import { administrator } from "./access";
-import { conditions } from "../../lib/water";
+import { conditions, observationLabel } from "../../lib/water";
 const tabs = {
   all: "Total submissions",
-  pending: "Pending",
+  pending: "Pending review",
+  revisits: "Pending reinspections",
+  suspected: "Suspected closures · pending",
   accepted: "Accepted",
   rejected: "Rejected",
   locations: "All locations",
@@ -28,6 +30,8 @@ const tabs = {
 const icons = {
   all: ClipboardList,
   pending: Clock3,
+  revisits: CalendarClock,
+  suspected: Snowflake,
   accepted: CheckCircle2,
   rejected: XCircle,
   locations: MapPinned,
@@ -40,6 +44,10 @@ const icons = {
 type Tab = keyof typeof tabs;
 type Row = {
   managed: boolean;
+  seasonal_basis?: string;
+  revisit: boolean;
+  nonpotable: boolean;
+  potable_water_confirmed: boolean;
   id: string;
   name: string;
   address: string;
@@ -69,9 +77,7 @@ export default async function Dashboard({
     <>
       <div className="eyebrow">Administration</div>
       <h1>Water access overview</h1>
-      <a href="/admin/engagement">
-        Reports, volunteers and schedule
-      </a>
+      <a href="/admin/engagement">Reports, volunteers and schedule</a>
       {error || !data?.counts ? (
         <div className="board" role="alert">
           Dashboard unavailable. <a href="/admin">Try again</a>
@@ -80,7 +86,14 @@ export default async function Dashboard({
         <>
           {(
             [
-              ["all", "pending", "accepted", "rejected"],
+              [
+                "all",
+                "pending",
+                "revisits",
+                "suspected",
+                "accepted",
+                "rejected",
+              ],
               [
                 "locations",
                 "published",
@@ -141,9 +154,25 @@ export default async function Dashboard({
                   </div>
                   <div>
                     <span className="badge" data-status={r.status}>
-                      {r.kind} · {r.status}
+                      {r.revisit ? "Reinspection" : r.kind} ·{" "}
+                      {r.status === "pending" ? "Pending review" : r.status}
                     </span>
-                    <small>{conditions[r.operational_status]}</small>
+                    <small>
+                      {r.managed
+                        ? r.seasonal_basis === "suspected"
+                          ? "Possible seasonal closure"
+                          : conditions[r.operational_status]
+                        : observationLabel(
+                            r.operational_status,
+                            r.seasonal_basis,
+                          )}{" "}
+                      ·{" "}
+                      {r.nonpotable
+                        ? "Do not drink"
+                        : r.potable_water_confirmed
+                          ? "Potable"
+                          : "Potability unconfirmed"}
+                    </small>
                   </div>
                   <div>
                     {r.managed ? "Due" : "Submitted"}{" "}

@@ -1,4 +1,6 @@
 "use client";
+import { StatusFilter, useDeadlines } from "./status-filter";
+import type { Filter } from "../lib/water";
 import { useEffect, useMemo, useState, useRef } from "react";
 import { Brand, LoadingWater, Skeleton } from "./ui";
 import { SearchBox, Impact, type Origin } from "./search";
@@ -66,7 +68,7 @@ export default function Finder() {
     const controller = new AbortController();
     async function load() {
       try {
-        const response = await fetch("/api/locations", {
+        const response = await fetch("/api/v2/locations", {
           signal: controller.signal,
           credentials: "omit",
           redirect: "error",
@@ -107,10 +109,12 @@ export default function Finder() {
     details.current?.scrollIntoView({ block: "nearest" });
   }, [selected]);
   const [origin, near] = useState<Origin>();
+  const [filter, setFilter] = useState<Filter>("all");
+  const tick = useDeadlines(sites);
   const [query, change] = useState("");
   const visible = useMemo(
-    () => searchSites(filterSites(sites, kinds), query, origin?.point),
-    [sites, kinds, origin, query],
+    () => searchSites(filterSites(sites, kinds), query, origin?.point, filter),
+    [sites, kinds, origin, query, filter, tick],
   );
   const distance = (site: Site) =>
     origin && (
@@ -168,6 +172,7 @@ export default function Finder() {
               choose={(place) => {
                 select(undefined);
                 change("");
+                setFilter(place ? "available" : "all");
                 near(place);
               }}
             />
@@ -198,6 +203,15 @@ export default function Finder() {
                 );
               })}
             </div>
+            <StatusFilter
+              legend
+              value={filter}
+              change={(v) => {
+                select(undefined);
+                near(undefined);
+                setFilter(v);
+              }}
+            />
           </div>
           <section className="results" aria-live="polite">
             {state === "loading" ? (
@@ -231,7 +245,7 @@ export default function Finder() {
                   {t("Try again", "Reintentar")}
                 </button>
               </div>
-            ) : selected ? (
+            ) : selected && visible.includes(selected) ? (
               <>
                 <button
                   className="flex gap-2 text-blue-700 mb-5"
@@ -343,7 +357,7 @@ export default function Finder() {
             )}
           </section>
           <footer>
-            {!offline && <Impact />}
+            {!offline && <Impact key={tick} />}
             <div className="water-tools">
               <Installation saved={saved} />
               <a className="saved-link" href="/offline.html">
@@ -371,6 +385,7 @@ export default function Finder() {
           onLocate={(point) => {
             select(undefined);
             change("");
+            setFilter(point ? "available" : "all");
             near(
               point
                 ? { label: "your position", point, device: true }

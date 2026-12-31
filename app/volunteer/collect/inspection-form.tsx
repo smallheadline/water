@@ -26,7 +26,7 @@ function Preview({ file }: { file: File }) {
   return url ? (
     <img
       src={url}
-      className="size-16 rounded-lg object-cover"
+      className="size-24 rounded object-contain"
       alt="Selected inspection photo"
     />
   ) : null;
@@ -61,12 +61,43 @@ export default function InspectionForm({
   user,
   target,
   targetKind,
+  identity,
 }: {
   user: string;
   target?: string;
   targetKind?: string;
+  identity?: { name: string; address: string };
 }) {
-  const [kind, setKind] = useState(target ? targetKind : "fountain");
+  const [kind, setKind] = useState(target ? (targetKind ?? "") : "");
+  const [values, setValues] = useState<Record<string, string>>(identity ?? {});
+  const [attempted, setAttempted] = useState(false);
+  const [touched, touch] = useState<Record<string, boolean>>({});
+  const status = values.operational_status;
+  const seasonal = status === "suspected" || status === "seasonal_unavailable";
+  const evidence = seasonal || status === "broken";
+  function bind(name: string) {
+    return {
+      name,
+      value: values[name] ?? "",
+      onBlur: () => touch((old) => ({ ...old, [name]: true })),
+      onChange: (
+        event: React.ChangeEvent<
+          HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
+        >,
+      ) => {
+        const value = event.target.value;
+        setValues((old) => ({ ...old, [name]: value }));
+        setError("");
+      },
+    };
+  }
+  function missing(name: string, message: string) {
+    return (attempted || touched[name]) && !values[name]?.trim() ? (
+      <small className="field-error" role="alert">
+        {message}
+      </small>
+    ) : null;
+  }
   const [gps, setGps] = useState<Measurement>();
   const [initial, setInitial] = useState<Pin>();
   const [pin, setPin] = useState<Pin>();
@@ -78,6 +109,24 @@ export default function InspectionForm({
   const [percent, setPercent] = useState<number>();
   const [progress, setProgress] = useState("");
   const [id, setId] = useState("");
+  const complete = (...names: string[]) =>
+    names.every((name) => !!values[name]?.trim());
+  const sections = [
+    !!kind &&
+      complete("name", "address") &&
+      (kind !== "business" || !!values.participation),
+    !!gps && !!pin,
+    kind === "business" || photos.length > 0,
+    complete("operational_status", "potable_water_confirmed") &&
+      (!evidence || complete("inspection_notes")),
+    complete(
+      "free_without_purchase",
+      "access_instructions",
+      "operating_hours",
+      "accessibility",
+    ),
+  ];
+  const count = sections.filter(Boolean).length;
   function reset(reading: Measurement) {
     const point = {
       latitude: reading.measured_latitude,
@@ -89,6 +138,7 @@ export default function InspectionForm({
   function capture() {
     if (!navigator.geolocation || !window.isSecureContext)
       return setGpsError("Open over trusted HTTPS to use GPS.");
+    setError("");
     setLocating(true);
     setGpsError("");
     navigator.geolocation.getCurrentPosition(
@@ -128,6 +178,7 @@ export default function InspectionForm({
       )
     )
       return setPhotoError("Choose JPEG, PNG or WebP up to 12 MB each.");
+    setError("");
     setPhotoError("");
     setPhotos([...photos, ...files.map((file) => ({ file }))]);
   }
@@ -135,9 +186,28 @@ export default function InspectionForm({
     event.preventDefault();
     if (progress || locating) return;
     setError("");
-    if (!gps || !pin) return setError("Capture a GPS reading first.");
-    if (kind === "fountain" && !photos.length)
+    setAttempted(true);
+    if (!sections[0] || !sections[3] || !sections[4]) {
+      const field = Array.from(
+        event.currentTarget.querySelectorAll<HTMLInputElement>(
+          "input[required],select[required],textarea[required]",
+        ),
+      ).find((el) => !el.value.trim() || !el.validity.valid);
+      field?.focus();
+      return setError("Complete the highlighted fields before submitting.");
+    }
+    if (!gps || !pin) {
+      event.currentTarget
+        .querySelector<HTMLButtonElement>("#capture-reading")
+        ?.focus();
+      return setError("Capture a GPS reading first.");
+    }
+    if (kind === "fountain" && !photos.length) {
+      event.currentTarget
+        .querySelector<HTMLInputElement>("input[type=file]")
+        ?.focus();
       return setError("Add a photograph of the fountain.");
+    }
     const form = new FormData(event.currentTarget);
     const requestId = id || crypto.randomUUID();
     setId(requestId);
@@ -147,8 +217,14 @@ export default function InspectionForm({
       ...pin,
       id: requestId,
       ...(target ? { reinspection_of: target } : {}),
-      free_without_purchase: form.has("free_without_purchase"),
-      potable_water_confirmed: form.has("potable_water_confirmed"),
+      operational_status: seasonal ? "seasonal_unavailable" : status,
+      ...(seasonal
+        ? { seasonal_basis: status === "suspected" ? "suspected" : "confirmed" }
+        : {}),
+      free_without_purchase: values.free_without_purchase === "yes",
+      potable_water_confirmed:
+        form.get("potable_water_confirmed") === "confirmed",
+      nonpotable: form.get("potable_water_confirmed") === "nonpotable",
       business_participation_confirmed:
         kind === "business" && form.has("business_participation_confirmed"),
     };
@@ -216,9 +292,12 @@ export default function InspectionForm({
           <h1>{target ? "Field reinspection" : "New field inspection"}</h1>
           {target && (
             <p>
-              Location ID {target}. Take a new GPS reading and confirm all
-              conditions during this visit. For fountains, take a new photograph
-              now. Do not reuse earlier evidence.
+              {identity
+                ? "Verify the name and address below."
+                : "Check the location identity before submission."}{" "}
+              Take a new GPS reading and confirm all conditions during this
+              visit. For fountains, take a new photograph now. Do not reuse
+              earlier evidence.
             </p>
           )}
           <p>
@@ -226,29 +305,56 @@ export default function InspectionForm({
             report stays private for review.
           </p>
         </div>
-        <form onSubmit={submit} method="post">
+        <form onSubmit={submit} method="post" noValidate>
+          <div className="visit-progress">
+            <b>{count} of 5 sections complete</b>
+            <progress aria-label="Inspection progress" max={5} value={count} />
+            <small>
+              All fields are required unless marked optional. Unsure? Choose the
+              unconfirmed finding.
+            </small>
+          </div>
           <fieldset disabled={!!progress}>
             <legend>1 · Water source</legend>
             <label>
               Source type
               <select
                 name="kind"
+                required
                 disabled={!!target}
                 value={kind}
-                onChange={(e) => setKind(e.target.value)}
+                onChange={(e) => {
+                  setKind(e.target.value);
+                  setValues((old) => ({
+                    ...old,
+                    operational_status: "",
+                    potable_water_confirmed: "",
+                    free_without_purchase: "",
+                    participation: "",
+                  }));
+                  touch({});
+                }}
               >
+                <option value="" disabled>
+                  Choose a source
+                </option>
                 <option value="fountain">Drinking fountain</option>
                 <option value="business">Business</option>
               </select>
+              {attempted && !kind && (
+                <small role="alert">Choose a source type.</small>
+              )}
               {target && <input type="hidden" name="kind" value={kind} />}
             </label>
             <label>
               Location name
-              <input name="name" required maxLength={150} />
+              <input {...bind("name")} required maxLength={150} />
+              {missing("name", "Enter a name people can recognize.")}
             </label>
             <label>
               Street address
-              <input name="address" required maxLength={300} />
+              <input {...bind("address")} required maxLength={300} />
+              {missing("address", "Enter the street address.")}
             </label>
             {kind === "business" && (
               <label className="tick">
@@ -256,8 +362,19 @@ export default function InspectionForm({
                   type="checkbox"
                   required
                   name="business_participation_confirmed"
+                  checked={!!values.participation}
+                  onChange={(e) =>
+                    setValues({
+                      ...values,
+                      participation: e.target.checked ? "yes" : "",
+                    })
+                  }
                 />
-                A business representative confirmed participation.
+                A business representative confirmed participation.{" "}
+                {missing(
+                  "participation",
+                  "Permission is required to submit a business.",
+                )}
               </label>
             )}
           </fieldset>
@@ -268,7 +385,12 @@ export default function InspectionForm({
               and final pin are saved with this inspection. OpenStreetMap
               receives map tile requests.
             </p>
-            <button type="button" disabled={locating} onClick={capture}>
+            <button
+              id="capture-reading"
+              type="button"
+              disabled={locating}
+              onClick={capture}
+            >
               {locating ? (
                 <LoadingWater inline>Measuring…</LoadingWater>
               ) : (
@@ -278,6 +400,9 @@ export default function InspectionForm({
                 </>
               )}
             </button>
+            {attempted && !gps && (
+              <p role="alert">Measure your position beside the source.</p>
+            )}
             {gpsError && <p role="alert">{gpsError}</p>}
             {gps && initial && pin && (
               <>
@@ -315,14 +440,18 @@ export default function InspectionForm({
             )}
           </fieldset>
           <fieldset disabled={!!progress}>
-            <legend>3 · Photographs</legend>
+            <legend>
+              3 · Photographs {kind === "business" ? "(optional)" : ""} ·{" "}
+              {photos.length}/3
+            </legend>
             <p>
-              {kind === "fountain"
-                ? "Include at least one fountain photo."
-                : "Optional for businesses."}{" "}
+              {kind === "business"
+                ? ""
+                : "Include at least one fresh photo for a fountain. "}
               Up to three JPEG, PNG or WebP files, 12 MB each. Avoid faces,
-              plates and personal information. The server removes image metadata
-              before private storage.
+              plates and personal information. Photos stay on this device until
+              you submit. The server removes image metadata before private
+              storage.
             </p>
             <label>
               <span className="flex gap-2">
@@ -364,59 +493,221 @@ export default function InspectionForm({
                 </button>
               </div>
             ))}
+            {attempted && kind === "fountain" && photos.length === 0 && (
+              <p role="alert">Add a photo taken at this visit.</p>
+            )}
             {photoError && <p role="alert">{photoError}</p>}
           </fieldset>
           <fieldset disabled={!!progress}>
-            <legend>4 · Access and condition</legend>
+            <legend>4 · Water condition</legend>
+            <label>
+              Operating status
+              <select {...bind("operational_status")} required>
+                <option value="" disabled>
+                  Choose what you observed
+                </option>
+                <option value="working">Working</option>
+                <option value="broken">
+                  Out of service · evidence of malfunction
+                </option>
+                <option value="seasonal_unavailable">
+                  Seasonal closure · confirmed
+                </option>
+                {kind === "fountain" && (
+                  <option value="suspected">
+                    Seasonal closure · suspected
+                  </option>
+                )}
+                <option value="unknown">Unable to verify operation</option>
+              </select>
+              {missing(
+                "operational_status",
+                "Choose a finding or unable to verify.",
+              )}
+            </label>
+            {kind === "fountain" && (
+              <small>
+                An intact fountain with no flow in cold weather may suggest a
+                seasonal closure. Damage or other credible evidence can
+                establish a fault in any season. No flow in warm weather can
+                support a fault finding. Temperature alone cannot prove one.
+              </small>
+            )}
+            <label>
+              Drinking water
+              <select {...bind("potable_water_confirmed")} required>
+                <option value="" disabled>
+                  Choose a water finding
+                </option>
+                <option value="unknown">Potability unconfirmed</option>
+                <option value="confirmed">Potable water confirmed</option>
+                <option value="nonpotable">Nonpotable · Do not drink</option>
+              </select>
+              {missing("potable_water_confirmed", "Choose a water finding.")}
+            </label>
+            <small>
+              Flow, appearance and temperature cannot establish potability.
+              Record posted warnings. Do not taste the water to check.
+            </small>
+            <label>
+              {status === "suspected"
+                ? "Why do you suspect seasonal closure?"
+                : status === "seasonal_unavailable"
+                  ? "Who or what confirms the closure?"
+                  : status === "broken"
+                    ? "Evidence of malfunction"
+                    : "Inspection notes (optional)"}
+              <textarea
+                {...bind("inspection_notes")}
+                required={evidence}
+                maxLength={3000}
+                placeholder={
+                  status === "suspected"
+                    ? "Describe no flow, cold conditions and the intact fixture. This is an inference."
+                    : status === "seasonal_unavailable"
+                      ? "Record the posted notice, schedule or operator confirmation."
+                      : status === "broken"
+                        ? "Describe damage, a failed control or another sign of malfunction."
+                        : undefined
+                }
+              />
+              {evidence &&
+                missing(
+                  "inspection_notes",
+                  "Describe the evidence for this finding.",
+                )}
+            </label>
+          </fieldset>
+          <fieldset disabled={!!progress}>
+            <legend>5 · Public access</legend>
+            <label>
+              {kind === "business"
+                ? "Does the business offer free water without purchase?"
+                : "Can anyone reach the fountain without payment?"}
+              <select {...bind("free_without_purchase")} required>
+                <option value="" disabled>
+                  Choose an access finding
+                </option>
+                <option value="yes">Yes · confirmed</option>
+                <option value="unknown">Free access not confirmed</option>
+              </select>
+              {missing(
+                "free_without_purchase",
+                "Record whether free access was confirmed.",
+              )}
+            </label>
+            {kind === "fountain" && (
+              <small>
+                Record access even when no water flows. Note any fees or
+                restrictions below.
+              </small>
+            )}
             <label>
               Access instructions
-              <textarea name="access_instructions" required maxLength={1500} />
+              <textarea
+                {...bind("access_instructions")}
+                required
+                maxLength={1500}
+                placeholder={
+                  kind === "business"
+                    ? "Where and how to request water"
+                    : "Entrance, route and nearby landmarks"
+                }
+              />
+              {missing(
+                "access_instructions",
+                "Describe how to reach the source.",
+              )}
             </label>
             <label>
-              Operating hours
+              Opening hours
               <input
+                {...bind("operating_hours")}
                 required
-                name="operating_hours"
                 placeholder="Enter Unknown if unsure"
                 maxLength={500}
               />
+              {missing("operating_hours", "Enter the hours or Unknown.")}
             </label>
             <label>
               Accessibility
               <textarea
+                {...bind("accessibility")}
                 required
-                name="accessibility"
-                placeholder="Describe steps, paths or barriers, or enter Unknown"
+                placeholder="Steps, paths, barriers or Unknown"
                 maxLength={1000}
               />
-            </label>
-            <label>
-              Operating status
-              <select name="operational_status">
-                {Object.entries(conditions).map(([key, value]) => (
-                  <option value={key} key={key}>
-                    {value}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <p>
-              Check only what you confirmed. Unchecked items are recorded as
-              unconfirmed.
-            </p>
-            <label className="tick">
-              <input name="potable_water_confirmed" type="checkbox" />
-              Potable drinking water confirmed
-            </label>
-            <label className="tick">
-              <input name="free_without_purchase" type="checkbox" />
-              Free water without purchase confirmed
-            </label>
-            <label>
-              Inspection notes (optional)
-              <textarea name="inspection_notes" maxLength={3000} />
+              {missing(
+                "accessibility",
+                "Describe accessibility or enter Unknown.",
+              )}
             </label>
           </fieldset>
+          <section className="visit-summary" aria-label="Submission summary">
+            <h2>Check before submitting</h2>
+            <p>
+              <b>{values.name || "Name required"}</b> ·{" "}
+              {values.address || "Address required"}
+            </p>
+            <p>
+              {kind || "Select type"} ·{" "}
+              {gps && pin
+                ? "GPS ±" +
+                  gps.measured_accuracy_m +
+                  " m" +
+                  (pin.latitude !== gps.measured_latitude ||
+                  pin.longitude !== gps.measured_longitude
+                    ? " · Pin adjusted"
+                    : "")
+                : "GPS required"}{" "}
+              · Photos {photos.length}
+            </p>
+            <p>
+              {status === "suspected"
+                ? "Suspected seasonal closure · Unconfirmed"
+                : status === "seasonal_unavailable"
+                  ? "Seasonal closure reported confirmed"
+                  : conditions[status as keyof typeof conditions] ||
+                    "Choose operating status"}{" "}
+              ·{" "}
+              {values.potable_water_confirmed === "nonpotable"
+                ? "Do not drink"
+                : values.potable_water_confirmed === "confirmed"
+                  ? "Potable water confirmed"
+                  : values.potable_water_confirmed
+                    ? "Potability unconfirmed"
+                    : "Choose water finding"}
+            </p>
+            <p>
+              {values.free_without_purchase === "yes"
+                ? "Free access confirmed"
+                : values.free_without_purchase
+                  ? "Free access unconfirmed"
+                  : "Choose access finding"}{" "}
+              · {values.operating_hours || "Hours required"}
+            </p>
+            {kind === "business" &&
+              (values.potable_water_confirmed !== "confirmed" ||
+                values.free_without_purchase !== "yes") && (
+                <p>
+                  Business listings require confirmed free drinking water before
+                  publication.
+                </p>
+              )}
+            {values.access_instructions && (
+              <p>Access · {values.access_instructions}</p>
+            )}
+            {values.accessibility && (
+              <p>Accessibility · {values.accessibility}</p>
+            )}
+            {values.inspection_notes && (
+              <p>Field notes · {values.inspection_notes}</p>
+            )}
+            <small>
+              Submit only this visit. An administrator will review the
+              inspection privately.
+            </small>
+          </section>
           {progress && (
             <div className="transfer">
               <LoadingWater>{progress}</LoadingWater>

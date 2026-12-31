@@ -41,14 +41,17 @@ try {
     id: crypto.randomUUID(),
     kind: "fountain",
     fieldVerified: true,
-    potableWaterConfirmed: true,
+    potableWaterConfirmed: false,
+    nonpotable: true,
+    seasonalConfirmed: false,
     freeWithoutPurchase: true,
     name: "TEST ONLY <img src=x>",
     address: "Isolated test",
     hours: "Test hours",
     accessibility: "Test access",
     directions: "Test route",
-    operationalStatus: "working",
+    operationalStatus: "seasonal_unavailable",
+    classification: "unconfirmed",
     verifiedAt: "2024-12-01T00:00:00Z",
     dueAt: "2024-12-31T00:00:00Z",
     coordinates: [0, 0],
@@ -59,7 +62,7 @@ try {
     { url: origin, name: "fixture", value: "private-marker", httpOnly: true },
   ]);
   let sentCookie = false;
-  await page.route("**/api/locations", async (r) => {
+  await page.route("**/api/v2/locations", async (r) => {
     if (await r.request().headerValue("cookie")) sentCookie = true;
     await r.fulfill({
       status: mode === "error" ? 503 : 200,
@@ -72,6 +75,11 @@ try {
   });
   await page.goto("/robots.txt");
   await page.evaluate(async () => {
+    const old = await caches.open("fs-water-directory-v1");
+    await old.put(
+      "/offline-directory.json",
+      Response.json({ items: [{ operationalStatus: "working" }] }),
+    );
     await caches.open("fs-water-shell-obsolete");
     await caches.open("unrelated");
   });
@@ -90,6 +98,12 @@ try {
   await page.waitForFunction(() => !!navigator.serviceWorker.controller);
   const names = await page.evaluate(() => caches.keys());
   expect(names).not.toContain("fs-water-shell-obsolete");
+  expect(names).not.toContain("fs-water-directory-v1");
+  expect(
+    await page.evaluate(
+      async () => !!(await caches.match("/offline-directory.json")),
+    ),
+  ).toBe(false);
   expect(names).toContain("unrelated");
   const chrome = await context.newCDPSession(page);
   expect((await chrome.send("Page.getAppManifest")).errors).toEqual([]);
@@ -99,7 +113,7 @@ try {
   await chrome.detach();
   const snapshot = () =>
     page.evaluate(async () =>
-      (await caches.match("/offline-directory.json")).json(),
+      (await caches.match("/offline-directory-v2.json")).json(),
     );
   const data = await snapshot();
   expect(data.syncedAt).toBe(sync);
@@ -111,7 +125,10 @@ try {
     "hours",
     "kind",
     "name",
+    "nonpotable",
     "operationalStatus",
+    "potableWaterConfirmed",
+    "seasonalConfirmed",
     "verifiedAt",
   ]);
   expect(JSON.stringify(data)).not.toContain("private-marker");
@@ -129,11 +146,18 @@ try {
   await expect(page.locator("article h2")).toHaveText(site.name);
   await expect(page.locator("article img")).toHaveCount(0);
   await expect(page.locator("article")).toContainText("Last reported");
+  await expect(page.locator("article")).toContainText("Do not drink");
+  await expect(page.locator("article")).toContainText(
+    "Suspected seasonal closure",
+  );
   await expect(page.locator("article")).toContainText("Reinspection overdue");
   await expect(page.locator("#connection")).toContainText("Offline");
   await page.locator("#language").selectOption("es");
   await expect(page.locator("#sync")).toContainText("Última actualización");
   await expect(page.locator("article")).toContainText("Reinspección pendiente");
+  await expect(page.locator("article")).toContainText(
+    "Posible cierre estacional",
+  );
   await page.locator("#language").selectOption("en");
   await expect(page.locator("#sync")).toContainText("Last synced");
   expect(
@@ -152,6 +176,7 @@ try {
     "/api/admin/evidence/private/1",
     "/api/field",
     "/api/locations",
+    "/api/v2/locations",
   ]) {
     const response = await page.evaluate(async (path) => {
       try {
@@ -172,7 +197,17 @@ try {
   await expect(page.locator("#count")).toContainText(
     "No locations were published",
   );
-  await page.evaluate(() => caches.delete("fs-water-directory-v1"));
+  await page.evaluate(() => caches.delete("fs-water-directory-v2"));
+  await page.evaluate(async () => {
+    const old = await caches.open("fs-water-directory-v1");
+    await old.put(
+      "/offline-directory.json",
+      Response.json({
+        items: [{ operationalStatus: "working" }],
+        syncedAt: new Date().toISOString(),
+      }),
+    );
+  });
   await page.reload();
   await expect(page.locator("#sync")).toContainText(
     "No saved directory available",

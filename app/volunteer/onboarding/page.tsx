@@ -104,8 +104,8 @@ export default async function Onboarding({
             </h2>
             <p>
               <Bilingual
-                en="Look for publicly accessible drinking fountains. Test flow and confirm drinking water. For businesses, ask a representative to confirm participation and free water without a purchase. Respect staff, posted hours and private property. Leave if access is unsafe or uncertain."
-                es="Busca fuentes públicas de agua potable. Comprueba el flujo y confirma que el agua sea potable. En los negocios, pide que un representante confirme su participación y que ofrecen agua gratis sin compras. Respeta al personal, el horario y la propiedad privada. Retírate si el acceso no es seguro o tienes dudas."
+                en="Look for publicly accessible drinking fountains. Record flow and potability separately. Mark unknown if unsure. Record posted nonpotable warnings and distinguish a suspected winter closure from a confirmed one. Document damage in any season. For businesses, ask a representative to confirm participation and free water without a purchase. Respect staff, posted hours and private property. Leave if access is unsafe or uncertain."
+                es="Busca fuentes públicas de agua potable. Registra el flujo y la potabilidad por separado. Si tienes dudas, elige desconocido. Registra los avisos de agua no potable y distingue un posible cierre invernal de uno confirmado. Documenta daños en cualquier época. En los negocios, pide que un representante confirme su participación y que ofrecen agua gratis sin compras. Respeta al personal, el horario y la propiedad privada. Retírate si el acceso no es seguro o tienes dudas."
               />
             </p>
             <p>

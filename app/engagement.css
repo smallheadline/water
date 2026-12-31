@@ -218,7 +218,7 @@
 .access .standing,
 .standing,
 .ranking,
-.tallies > div,
+.tallies > a,
 .prompt {
   width: 100%;
   padding: 16px;
@@ -299,7 +299,7 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
 }
-.tallies > div {
+.tallies > a {
   font-size: 13px;
   padding: 10px 2px;
   text-align: center;

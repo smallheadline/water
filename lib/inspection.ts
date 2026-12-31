@@ -24,13 +24,24 @@ export const inspection = measurement
       "broken",
       "seasonal_unavailable",
     ]),
+    seasonal_basis: z.enum(["suspected", "confirmed"]).optional(),
     potable_water_confirmed: z.boolean(),
+    nonpotable: z.boolean().default(false),
     free_without_purchase: z.boolean(),
     business_participation_confirmed: z.boolean(),
     inspection_notes: z.string().trim().max(3000),
     photos: z.array(z.uuidv4()).max(3),
   })
   .strict()
+  .refine((v) =>
+    v.operational_status === "seasonal_unavailable"
+      ? !!v.seasonal_basis &&
+        (v.kind === "fountain" || v.seasonal_basis === "confirmed") &&
+        !!v.inspection_notes
+      : !v.seasonal_basis,
+  )
+  .refine((v) => v.operational_status !== "broken" || !!v.inspection_notes)
+  .refine((v) => !(v.potable_water_confirmed && v.nonpotable))
   .refine((v) =>
     v.kind === "business"
       ? v.business_participation_confirmed

@@ -2,7 +2,13 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { Globe } from "lucide-react";
 import { Brand } from "./ui";
-import { conditions, type Site } from "../lib/water";
+import {
+  classification,
+  statuses,
+  overdue,
+  conditions,
+  type Site,
+} from "../lib/water";
 const key = "fs-water-language";
 export function useOffline() {
   const [offline, set] = useState(false);
@@ -45,24 +51,37 @@ export function PublicLanguage({ children }: { children: React.ReactNode }) {
 export function useLanguage() {
   const { es } = useContext(Language);
   const t = (en: string, spanish: string) => (es ? spanish : en);
-  function status(site: Site) {
+  function operation(site: Site) {
+    if (
+      site.operationalStatus === "seasonal_unavailable" &&
+      !site.seasonalConfirmed
+    )
+      return t("Suspected seasonal closure", "Posible cierre estacional");
     const translated = {
       working: "En servicio",
       broken: "Fuera de servicio",
       seasonal_unavailable: "No disponible por temporada",
       unknown: "Estado desconocido",
     };
-    return (
-      (site.needsReinspection
-        ? t(
-            "Reinspection due · Last reported: ",
-            "Reinspección pendiente · Último informe: ",
-          )
-        : "") +
-      t(conditions[site.operationalStatus], translated[site.operationalStatus])
+    return t(
+      conditions[site.operationalStatus],
+      translated[site.operationalStatus],
     );
   }
-  return { es, t, status, locale: es ? "es-US" : "en-US" };
+  function status(site: Site) {
+    const label = statuses[classification(site)][es ? 1 : 0];
+    return [
+      label,
+      site.operationalStatus === "seasonal_unavailable" &&
+        !site.seasonalConfirmed &&
+        operation(site),
+      site.nonpotable && t("Do not drink", "No beber"),
+      overdue(site) && t("Reinspection due", "Reinspección pendiente"),
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  }
+  return { es, t, status, operation, locale: es ? "es-US" : "en-US" };
 }
 export function LanguagePicker() {
   const { es, choose } = useContext(Language);

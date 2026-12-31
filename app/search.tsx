@@ -213,7 +213,7 @@ export function Impact() {
     void fetch("/api/impact")
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
-        if (Number.isInteger(d?.working)) set(d);
+        if (Number.isInteger(d?.available)) set(d);
       })
       .catch(() => {});
   }, []);
@@ -221,20 +221,18 @@ export function Impact() {
   if (es)
     return (
       <details className="impact">
-        <summary>
-          Impacto · {data.working} en servicio según la verificación
-        </summary>
+        <summary>Impacto · {data.available} con agua disponible</summary>
         <p>
-          {data.sources} lugares verificados · {data.fountains} fuentes ·{" "}
+          {data.sources} lugares registrados · {data.fountains} fuentes ·{" "}
           {data.businesses} negocios
         </p>
         <p>
           {data.broken} fuera de servicio · {data.seasonal} no disponibles por
-          temporada · {data.unknown} sin estado conocido
+          temporada · {data.unknown} sin confirmar
         </p>
         <p>
-          {data.overdue} lugares adicionales pendientes de reinspección.
-          Comprueba el horario y el acceso.
+          {data.overdue} lugares pendientes de reinspección. Comprueba el
+          horario y el acceso.
         </p>
         <p>
           {data.visits} reinspecciones · {data.contributors} colaboradores
@@ -244,18 +242,18 @@ export function Impact() {
     );
   return (
     <details className="impact">
-      <summary>Project impact · {data.working} verified working</summary>
+      <summary>Project impact · {data.available} available</summary>
       <p>
-        {data.sources} currently verified · {data.fountains} fountains ·{" "}
+        {data.sources} recorded locations · {data.fountains} fountains ·{" "}
         {data.businesses} businesses
       </p>
       <p>
-        {data.broken} broken · {data.seasonal} seasonally unavailable ·{" "}
-        {data.unknown} status unknown
+        {data.broken} out of service · {data.seasonal} seasonally unavailable ·{" "}
+        {data.unknown} unconfirmed
       </p>
       <p>
-        {data.overdue} additional listings due for reinspection. Check hours and
-        access before visiting.
+        {data.overdue} listings due for reinspection. Check hours and access
+        before visiting.
       </p>
       <p>
         {data.visits} completed reinspections · {data.contributors} active

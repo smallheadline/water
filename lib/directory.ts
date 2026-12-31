@@ -35,25 +35,37 @@ export async function listSites(
   let cursor: string | undefined;
   while (true) {
     const query = client
-      .from("water_locations")
+      .rpc("water_infrastructure_v2", {}, { get: true })
       .select(
-        "id,kind,name,address,access_instructions,operating_hours,accessibility,latitude,longitude,gps_accuracy_m,field_verified,free_without_purchase,verified_at,operational_status,potable_water_confirmed,reinspection_interval_days",
+        "id,kind,name,address,access_instructions,operating_hours,accessibility,latitude,longitude,gps_accuracy_m,field_verified,free_without_purchase,verified_at,operational_status,potable_water_confirmed,nonpotable,seasonal_confirmed,reinspection_interval_days,overdue,classification",
       )
       .order("id")
       .limit(500);
     if (cursor) query.gt("id", cursor);
     if (id) query.eq("id", id);
     const { data, error } = await query.abortSignal(signal);
-    if (error || !data) throw new Error("Directory unavailable");
+    if (error || !Array.isArray(data)) throw new Error("Directory unavailable");
     if (!data.length) return sites;
     for (const row of data) {
+      if (
+        typeof row.nonpotable !== "boolean" ||
+        typeof row.overdue !== "boolean" ||
+        typeof row.seasonal_confirmed !== "boolean" ||
+        typeof row.potable_water_confirmed !== "boolean" ||
+        !["available", "seasonal", "broken", "unconfirmed"].includes(
+          row.classification,
+        )
+      )
+        throw new Error("Missing directory safety information");
       const info = {
+        classification: row.classification,
         operationalStatus: row.operational_status,
-        needsReinspection: needsReinspection(
-          row.verified_at,
-          row.reinspection_interval_days,
-        ),
-        potableWaterConfirmed: true as const,
+        needsReinspection:
+          row.overdue ||
+          needsReinspection(row.verified_at, row.reinspection_interval_days),
+        potableWaterConfirmed: row.potable_water_confirmed,
+        nonpotable: row.nonpotable === true,
+        seasonalConfirmed: row.seasonal_confirmed === true,
         freeWithoutPurchase: true as const,
         id: row.id,
         name: row.name,
@@ -70,7 +82,8 @@ export async function listSites(
         coordinates: [row.longitude, row.latitude] as [number, number],
       };
       if (
-        row.potable_water_confirmed !== true ||
+        (row.kind === "business" &&
+          (row.potable_water_confirmed !== true || row.nonpotable)) ||
         row.free_without_purchase !== true ||
         !row.verified_at ||
         !Number.isFinite(row.longitude) ||

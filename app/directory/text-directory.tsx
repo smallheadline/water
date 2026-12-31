@@ -1,4 +1,6 @@
 "use client";
+import { StatusFilter, useDeadlines } from "../status-filter";
+import type { Filter } from "../../lib/water";
 import { useEffect, useState } from "react";
 import { Installation } from "../install";
 import { saveDirectory } from "../../lib/offline";
@@ -26,7 +28,9 @@ export default function TextDirectory({
   }, [sites, syncedAt]);
   const [query, change] = useState("");
   const [origin, near] = useState<Origin>();
-  const matches = searchSites(sites ?? [], query, origin?.point);
+  const [filter, setFilter] = useState<Filter>("all");
+  useDeadlines(sites);
+  const matches = searchSites(sites ?? [], query, origin?.point, filter);
   return (
     <>
       <PublicHeader />
@@ -61,7 +65,15 @@ export default function TextDirectory({
               origin={origin}
               choose={(point) => {
                 change("");
+                setFilter(point ? "available" : "all");
                 near(point);
+              }}
+            />
+            <StatusFilter
+              value={filter}
+              change={(v) => {
+                near(undefined);
+                setFilter(v);
               }}
             />
             <p role="status">

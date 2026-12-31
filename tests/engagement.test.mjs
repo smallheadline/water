@@ -8,6 +8,13 @@ import { geocoder } from "../lib/geocode.ts";
 test("search stays local, distances use straight lines and external lookup is bounded and cached", async () => {
   const near = {
     coordinates: [0, 1],
+    kind: "business",
+    operationalStatus: "working",
+    classification: "available",
+    freeWithoutPurchase: true,
+    potableWaterConfirmed: true,
+    verifiedAt: new Date().toISOString(),
+    dueAt: new Date(Date.now() + 86400000).toISOString(),
     name: "A",
     address: "One Street",
     directions: "by bridge",

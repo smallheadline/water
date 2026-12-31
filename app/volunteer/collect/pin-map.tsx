@@ -106,7 +106,7 @@ export default function PinMap({
           measured point.
         </p>
       )}
-      <div className="h-72 rounded-xl" ref={root} />
+      <div className="pin-canvas h-72" ref={root} />
     </>
   );
 }

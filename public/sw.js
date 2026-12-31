@@ -1,6 +1,6 @@
-// The directory data lives separately in fs-water-directory-v1 (see lib/offline.ts).
+// The directory data lives separately in fs-water-directory-v2 (see lib/offline.ts).
 // npm run build fingerprints the worker and all public shell inputs.
-const shell = "fs-water-shell-a2375f08daa0ec14";
+const shell = "fs-water-shell-1f041ab6b1b72dc4";
 const files = [
   "/offline.html",
   "/offline.css",
@@ -37,7 +37,11 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
       for (const key of await caches.keys()) {
-        if (key.startsWith("fs-water-shell-") && key !== shell)
+        // The legacy snapshot has no safety flags. Never share it with v2.
+        if (
+          key === "fs-water-directory-v1" ||
+          (key.startsWith("fs-water-shell-") && key !== shell)
+        )
           await caches.delete(key);
       }
       await self.clients.claim();

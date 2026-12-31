@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { member, localDate, type Summary } from "./member";
 import { progression } from "../../lib/progress";
+import { classification } from "../../lib/water";
 import { schedule } from "./schedule";
 import { Suspense } from "react";
 import { Skeleton } from "../ui";
@@ -125,10 +126,14 @@ export async function Personal() {
       <Standing user={user} />
       <div className="tallies">
         {["pending", "accepted", "rejected"].map((key) => (
-          <div key={key}>
+          <a href={"/volunteer/submissions?status=" + key} key={key}>
             <b>{user[key as "pending" | "accepted" | "rejected"]}</b>
-            {key}
-          </div>
+            {key === "rejected"
+              ? "Rejected · see feedback"
+              : key === "pending"
+                ? "Pending review"
+                : "Accepted"}
+          </a>
         ))}
       </div>
       <h2>Recent contributions</h2>
@@ -160,8 +165,8 @@ async function Opportunities() {
       </p>
       {due.slice(0, 3).map((s) => (
         <p key={s.id}>
-          {s.name} ·{" "}
-          {s.operationalStatus !== "working"
+          <a href="/volunteer/fieldwork">{s.name}</a> ·{" "}
+          {classification(s) !== "available"
             ? "Check condition"
             : "Target " + localDate(s.targetAt)}
         </p>
@@ -176,9 +181,6 @@ async function Opportunities() {
 export function VolunteerTools({ admin }: { admin: boolean }) {
   return (
     <>
-      <Suspense fallback={<Skeleton />}>
-        <Personal />
-      </Suspense>
       <nav className="tasks" aria-label="Portal tools">
         <a href="/volunteer/collect">
           <ClipboardPlus />
@@ -208,6 +210,10 @@ export function VolunteerTools({ admin }: { admin: boolean }) {
           </a>
         )}
       </nav>
+      <Suspense fallback={<Skeleton />}>
+        <Personal />
+      </Suspense>
+
       <Suspense fallback={<Skeleton />}>
         <Opportunities />
       </Suspense>

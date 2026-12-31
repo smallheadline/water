@@ -1,5 +1,6 @@
 "use client";
-import type { Site } from "../lib/water";
+import { useDeadlines } from "./status-filter";
+import { classification, type Site } from "../lib/water";
 import { useLanguage, PublicHeader, useOffline } from "./language";
 import { Share } from "./share";
 import { Report } from "./report";
@@ -38,7 +39,7 @@ export function SiteDetails({
   offline?: boolean;
   compact?: boolean;
 }) {
-  const { es, t, status, locale } = useLanguage();
+  const { es, t, status, operation, locale } = useLanguage();
   const missing = t("Not recorded", "Sin datos");
   return (
     <div className="site-details">
@@ -49,6 +50,14 @@ export function SiteDetails({
             "Sin conexión · Último estado · ",
           )}
         {status(site)}
+      </p>
+      <p>
+        {t("Last reported", "Último informe")} · {operation(site)} ·{" "}
+        {site.nonpotable
+          ? t("Nonpotable water", "Agua no potable")
+          : site.potableWaterConfirmed
+            ? t("Potable water confirmed", "Agua potable confirmada")
+            : t("Potability unconfirmed", "Potabilidad sin confirmar")}
       </p>
       <p>{site.address}</p>
       <p>
@@ -73,7 +82,9 @@ export function SiteDetails({
         })}{" "}
         · {t("Availability can change.", "La disponibilidad puede cambiar.")}
       </small>
-      <Directions site={site} />
+      {!offline && classification(site) === "available" && (
+        <Directions site={site} />
+      )}
       {compact ? (
         <a className="saved-link" href={"/location/" + site.id}>
           {t("Details and reports", "Detalles e informes")}
@@ -90,6 +101,7 @@ export function SiteDetails({
 export function PublicSite({ site }: { site?: Site }) {
   const { t } = useLanguage();
   const offline = useOffline();
+  useDeadlines(site ? [site] : null);
   return (
     <>
       <PublicHeader />

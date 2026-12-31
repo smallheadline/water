@@ -25,7 +25,11 @@ export async function distribution(browser, origin, id, unpublish) {
   await page.getByRole("searchbox").fill("nothing");
   await expect(page.locator("article")).toHaveCount(0);
   await page.getByRole("button", { name: "Near me" }).click();
-  await expect(page.locator("article")).toContainText("0.00 mi");
+  await expect(page.getByLabel("Water availability")).toHaveValue("available");
+  await expect(page.locator("article")).toHaveCount(0);
+  await page.getByLabel("Water availability").selectOption("broken");
+  await expect(page.locator("article")).toContainText("Out of service");
+  await expect(page.locator(".directions")).toHaveCount(0);
   await page.getByLabel("Language / Idioma").selectOption("es");
   await expect(page.locator("article")).toContainText("Fuera de servicio");
   expect(

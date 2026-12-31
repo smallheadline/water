@@ -10,8 +10,8 @@ const sections = [
   [
     "How verification works",
     "Cómo verificamos",
-    "Volunteers measure the location on site and document access, hours, accessibility and operating conditions. Fountains require a photo and a precise field-verified position. Businesses must confirm participation. An administrator reviews the evidence, location, drinking water confirmation and free access before publication. Background map symbols are not verified listings.",
-    "El voluntariado mide la ubicación en persona y documenta el acceso, el horario, la accesibilidad y el estado. Las fuentes requieren una foto y una ubicación precisa verificada en el lugar. Los negocios deben confirmar su participación. Un administrador revisa las pruebas, la ubicación y la confirmación de agua potable gratuita antes de publicar. Los símbolos del mapa base no son lugares verificados.",
+    "Volunteers measure the location on site and document access, hours, accessibility and operating conditions. Fountains require a photo and a precise field-verified position. Businesses must confirm participation and free drinking water. Administrators review evidence, location and free access. A listed fountain may be dry or unsafe. Only “Available” means working and confirmed potable at the last current inspection. A snowflake marks a confirmed seasonal closure. A possible seasonal closure is an inference and remains unconfirmed. Background map symbols are not verified listings.",
+    "El voluntariado mide la ubicación en persona y documenta el acceso, el horario, la accesibilidad y el estado. Las fuentes requieren una foto y una ubicación precisa verificada en el lugar. Los negocios deben confirmar su participación y ofrecer agua potable gratuita. La administración revisa las pruebas, la ubicación y el acceso gratuito. Una fuente registrada puede estar seca o no ser potable. Solo «Disponible» indica que funcionaba y se confirmó la potabilidad en la última inspección vigente. Un copo de nieve indica un cierre estacional confirmado. Un posible cierre es una hipótesis sin confirmar. Los símbolos del mapa base no son lugares verificados.",
   ],
   [
     "Before visiting",
@@ -43,7 +43,10 @@ export function Trust() {
   return (
     <article>
       {sections.map(([heading, title, en, es], index) => (
-        <section key={heading} id={heading === "Privacy" ? "privacy" : undefined}>
+        <section
+          key={heading}
+          id={heading === "Privacy" ? "privacy" : undefined}
+        >
           {index === 0 ? (
             <h1>{t(heading, title)}</h1>
           ) : (

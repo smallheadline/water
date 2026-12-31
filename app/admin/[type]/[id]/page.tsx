@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 import { administrator } from "../../access";
 import Review from "../../review";
-import { conditions } from "../../../../lib/water";
+import { conditions, observationLabel } from "../../../../lib/water";
 function date(value: string) {
   return value
     ? new Date(value).toLocaleString("en-US", {
@@ -22,6 +22,9 @@ type Event = {
   geography: string;
   method: string;
   status: string;
+  nonpotable?: boolean;
+  seasonal_confirmed?: boolean;
+  potable_water_confirmed?: boolean;
   operational_status: keyof typeof conditions;
   latitude: number;
   longitude: number;
@@ -59,9 +62,33 @@ export default async function Detail({
     ["Access", r.access_instructions],
     ["Hours", r.operating_hours],
     ["Accessibility", r.accessibility],
-    ["Operating status", conditions[r.operational_status]],
-    ["Potable water", confirmation(r.potable_water_confirmed)],
-    ["Free without purchase", confirmation(r.free_without_purchase)],
+    [
+      "Operating status",
+      managed &&
+      r.operational_status === "seasonal_unavailable" &&
+      !r.seasonal_confirmed
+        ? "Seasonal closure unconfirmed"
+        : managed
+          ? conditions[r.operational_status]
+          : observationLabel(r.operational_status, r.seasonal_basis),
+    ],
+    [
+      "Potable water",
+      r.nonpotable
+        ? "Nonpotable · Do not drink"
+        : confirmation(r.potable_water_confirmed),
+    ],
+    [
+      r.kind === "fountain"
+        ? managed
+          ? "Free public access"
+          : "Volunteer free-access confirmation"
+        : "Free water without purchase",
+      confirmation(r.free_without_purchase),
+    ],
+    ...(r.public_access_review
+      ? [["Reviewer evidence of free public access", r.public_access_review]]
+      : []),
     ...(managed
       ? [
           ["Current pin", r.latitude + ", " + r.longitude],
@@ -98,7 +125,10 @@ export default async function Detail({
             ? [
                 ["Reviewer", r.reviewed_by],
                 ["Decision date", date(r.reviewed_at)],
-                ["Decision notes", r.review_notes],
+                ["Private decision notes", r.review_notes],
+                ...(r.volunteer_feedback
+                  ? [["Sent to volunteer", r.volunteer_feedback]]
+                  : []),
               ]
             : []),
         ]),
@@ -133,7 +163,7 @@ export default async function Detail({
       <div className="review-grid">
         <div className="space-y-4">
           <section className="board">
-            <h2>{managed ? "Location details" : "Field inspection"}</h2>
+            <h2>{managed ? "Location details" : "Volunteer observations"}</h2>
             {managed && (
               <a
                 href={
@@ -196,8 +226,17 @@ export default async function Detail({
               )}
               <small>Reviewer · {event.actor || "Not recorded"}</small>
               <p>
-                {conditions[event.operational_status]} · {event.latitude},{" "}
-                {event.longitude}
+                {event.operational_status === "seasonal_unavailable" &&
+                !event.seasonal_confirmed
+                  ? "Seasonal closure unconfirmed"
+                  : conditions[event.operational_status]}{" "}
+                ·{" "}
+                {event.nonpotable
+                  ? "Do not drink"
+                  : event.potable_water_confirmed
+                    ? "Potable"
+                    : "Potability unconfirmed"}{" "}
+                · {event.latitude}, {event.longitude}
               </p>
               <p>{event.geography}</p>
               <p>{event.method}</p>
