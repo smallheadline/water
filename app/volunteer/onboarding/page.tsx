@@ -1,4 +1,5 @@
 import { PublicLanguage, LanguagePicker, Bilingual } from "../../language";
+import { Guidelines } from "./guidelines";
 import { redirect } from "next/navigation";
 import { sessionToken } from "../../../lib/session";
 import { serverClient } from "../../../lib/directory";
@@ -8,16 +9,26 @@ async function trainee() {
   const token = await sessionToken();
   if (!token) redirect("/login");
   const client = serverClient(token);
-  if ((await client.rpc("can_train")).data !== true) redirect("/login");
-  return client;
+  const invited = (await client.rpc("can_train")).data === true;
+  const proposed = invited
+    ? null
+    : (await client.rpc("registration_orientation")).data;
+  if (!invited && typeof proposed !== "string") redirect("/login");
+  return { client, proposed };
 }
 async function complete(form: FormData) {
   "use server";
-  const client = await trainee();
-  const { error } = await client.rpc("complete_training", {
-    answers: [0, 1, 2, 3].map((i) => String(form.get(String(i)))),
-    ack: form.has("agree"),
-  });
+  const { client, proposed } = await trainee();
+  const { error } = await client.rpc(
+    proposed ? "finish_registration" : "complete_training",
+    {
+      ...(proposed
+        ? { username: String(form.get("username")).normalize("NFKC") }
+        : {}),
+      answers: [0, 1, 2, 3].map((i) => String(form.get(String(i)))),
+      ack: form.has("agree"),
+    },
+  );
   redirect(error ? "/volunteer/onboarding?retry=1" : "/volunteer");
 }
 const questions = [
@@ -80,7 +91,7 @@ export default async function Onboarding({
 }: {
   searchParams: Promise<{ retry?: string }>;
 }) {
-  await trainee();
+  const { proposed } = await trainee();
   return (
     <PublicLanguage>
       <div className="field" role="main">
@@ -98,36 +109,22 @@ export default async function Onboarding({
               es="ARWater ayuda a encontrar agua potable gratuita en Fort Smith. FSSP revisa las inspecciones antes de publicar."
             />
           </p>
-          <section className="blank">
-            <h2>
-              <Bilingual en="Field guidelines · v1" es="Normas de campo · v1" />
-            </h2>
-            <p>
-              <Bilingual
-                en="Look for publicly accessible drinking fountains. Record flow and potability separately. Mark unknown if unsure. Record posted nonpotable warnings and distinguish a suspected winter closure from a confirmed one. Document damage in any season. For businesses, ask a representative to confirm participation and free water without a purchase. Respect staff, posted hours and private property. Leave if access is unsafe or uncertain."
-                es="Busca fuentes públicas de agua potable. Registra el flujo y la potabilidad por separado. Si tienes dudas, elige desconocido. Registra los avisos de agua no potable y distingue un posible cierre invernal de uno confirmado. Documenta daños en cualquier época. En los negocios, pide que un representante confirme su participación y que ofrecen agua gratis sin compras. Respeta al personal, el horario y la propiedad privada. Retírate si el acceso no es seguro o tienes dudas."
-              />
-            </p>
-            <p>
-              <Bilingual
-                en="Stand by the source. Repeat GPS readings for accuracy within 5 m. Correct the pin without replacing measured coordinates or accuracy. Flag uncertain positions for review."
-                es="Toma varias mediciones de GPS junto a la fuente para lograr una precisión de 5 m o mejor. Ajusta el marcador sin sustituir las coordenadas ni la precisión originales. Indica si la ubicación requiere revisión."
-              />
-            </p>
-            <p>
-              <Bilingual
-                en="Take a fresh photo of each fountain on every visit. Show the fixture and approach without identifiable people, plates or private details. Do not reuse photos."
-                es="Toma una foto nueva de cada fuente en cada visita. Muestra la fuente y el acceso sin incluir personas identificables, matrículas ni datos privados. No reutilices fotos."
-              />
-            </p>
-            <p>
-              <Bilingual
-                en="Record opening hours, entrances, steps, reachable controls and other barriers. Check whether water is working, broken, seasonally unavailable or unknown. Report what you observe. Never fabricate visits or repeat submissions for points."
-                es="Anota el horario, las entradas, los escalones, los controles al alcance y las barreras. Comprueba si la fuente funciona, está averiada, no está disponible por temporada o su estado es desconocido. Registra lo que observas. Nunca inventes visitas ni repitas informes por puntos."
-              />
-            </p>
-          </section>
+          <Guidelines />
           <form action={complete}>
+            {proposed && (
+              <label>
+                <Bilingual
+                  en="Confirm a unique username"
+                  es="Confirma un nombre de usuario único"
+                />
+                <input
+                  required
+                  name="username"
+                  defaultValue={proposed}
+                  pattern="[A-Za-z][A-Za-z0-9_]{2,19}"
+                />
+              </label>
+            )}
             {questions.map(([question, ...options], i) => (
               <fieldset key={i}>
                 <legend>{question}</legend>
@@ -154,8 +151,8 @@ export default async function Onboarding({
             {(await searchParams).retry && (
               <p role="alert">
                 <Bilingual
-                  en="Review the guidelines and check all four answers."
-                  es="Revisa las normas y las cuatro respuestas."
+                  en="Check all four answers. If correct, choose a different username."
+                  es="Revisa las respuestas. Si son correctas, elige otro nombre de usuario."
                 />
               </p>
             )}

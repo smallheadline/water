@@ -8,6 +8,7 @@ const db = new EmbeddedPostgres({
   databaseDir: resolve(".next/pg-test/" + crypto.randomUUID()),
   port: 39431,
   password: crypto.randomUUID(),
+  initdbFlags: ["--encoding=UTF8", "--locale=C"],
   postgresFlags: ["-h", "127.0.0.1"],
   onLog: () => {},
   onError: () => {},
@@ -404,6 +405,194 @@ try {
   );
   console.log(
     "Rejection vs delivery and completion, suspension vs revocation, revoked sender and replay passed.",
+  );
+  // Phase 9 starts with a clean provisional account. Use independent PostgreSQL connections.
+  const { applyPhase, firstInsert } = await import("./phase9-fixture.mjs");
+  await observer.query("reset role");
+  await applyPhase({ exec: (q) => observer.query(q) });
+  const novice = crypto.randomUUID(),
+    fresh = crypto.randomUUID();
+  await observer.query(`insert into auth.users(id) values ('${novice}');insert into auth.sessions(id,user_id) values ('${fresh}','${novice}');
+  insert into public.portal_roles(user_id,role) values ('${novice}','volunteer')`);
+  await Promise.all(
+    clients.map((c) =>
+      c.query(
+        `reset role;set test.uid='${novice}';set test.sid='${fresh}';set role authenticated`,
+      ),
+    ),
+  );
+  const [pendingId] = winners(
+    await Promise.allSettled(clients.map((c) => c.query(firstInsert))),
+    1,
+  );
+  console.log("12 simultaneous provisional submissions, one winner.");
+  const [portrait] = winners(
+    await Promise.allSettled(
+      clients.map((c) => c.query("select public.reserve_picture() id")),
+    ),
+    2,
+  );
+  await Promise.all(clients.map((c) => c.query("set role anon")));
+  const email = "rate@example.invalid";
+  const throttled = await Promise.all(
+    clients.map((c) =>
+      c.query(
+        "select public.registration_attempt($1,$2,$3,$4,'resend',null,false) ok",
+        [intakeToken, crypto.randomUUID(), crypto.randomUUID(), email],
+      ),
+    ),
+  );
+  assert.equal(throttled.filter((result) => result.rows[0].ok).length, 1);
+  console.log(
+    "12 concurrent upload reservations and resends, two picture slots and one resend.",
+  );
+  await observer.query("reset role");
+  await observer.query(
+    "update portal_roles set revoked_at=null where user_id=$1",
+    [b],
+  );
+  const adminSid = crypto.randomUUID();
+  await observer.query("insert into auth.sessions(id,user_id) values ($1,$2)", [
+    adminSid,
+    b,
+  ]);
+  await observer.query(
+    "update auth.users set email='novice@example.invalid' where id=$1",
+    [novice],
+  );
+  for (const c of [admin, otherAdmin])
+    await c.query(
+      `set test.uid='${b}';set test.sid='${adminSid}';set role authenticated`,
+    );
+  await member.query("set role authenticated");
+  await delivery.query("set role service_role");
+  const manage = (op) =>
+    admin.query("select manage_member($1,$2,'Race fixture',true)", [
+      novice,
+      op,
+    ]);
+  const put = (ticket) =>
+    observer.query(
+      "insert into storage.objects(bucket_id,name,metadata) values('profile-images',$1,'{\"size\":100}')",
+      [ticket + ".webp"],
+    );
+  const seal = (ticket) =>
+    delivery.query("select commit_picture($1,$2,100,repeat($3::text,64))", [
+      ticket,
+      novice,
+      ticket === portrait ? "a" : "b",
+    ]);
+  await choose(member, "NewWalker");
+  await put(portrait);
+  await seal(portrait);
+  await observer.query(
+    "update water_admin.portraits set created=now()-interval '20 minutes'",
+  );
+  await race(
+    admin,
+    () => admin.query("select picture_capacity(2,'Test budget',true)"),
+    member,
+    () => member.query("select reserve_picture()"),
+    { code: "PT429" },
+  );
+  await admin.query("select picture_capacity(1024,'Restore test budget',true)");
+  const replacement = (await member.query("select reserve_picture() id"))
+    .rows[0].id;
+  await put(replacement);
+  await race(
+    admin,
+    () =>
+      admin.query("select picture_action($1,'remove','Race fixture',true)", [
+        portrait,
+      ]),
+    delivery,
+    () => seal(replacement),
+    /Stale upload/,
+  );
+  assert.equal(
+    (await member.query("select picture_visible($1) ok", [portrait])).rows[0]
+      .ok,
+    false,
+  );
+  const approvePending = () =>
+    otherAdmin.query("select admin_review($1,'approve',$2)", [
+      pendingId,
+      {
+        notes: "Fixture",
+        geography: "Isolated",
+        latitude: 0,
+        longitude: 0,
+        confirmed: true,
+        free: true,
+        potable: true,
+        participation: true,
+        operational_status: "working",
+        distinct_site: true,
+        distinct_reason: "Test",
+      },
+    ]);
+  await race(
+    admin,
+    () =>
+      admin.query("select manage_site($1,1,'block','Race fixture','confirm')", [
+        site,
+      ]),
+    otherAdmin,
+    approvePending,
+    /Blocked location/,
+  );
+  await race(
+    admin,
+    () => manage("sessions"),
+    member,
+    () => member.query("select begin_field_photo()"),
+    { code: "42501" },
+  );
+  const reauth = crypto.randomUUID();
+  await observer.query("insert into auth.sessions(id,user_id) values ($1,$2)", [
+    reauth,
+    novice,
+  ]);
+  await member.query("set test.sid='" + reauth + "'");
+  await race(
+    admin,
+    () => manage("suspend"),
+    member,
+    () => member.query("select reserve_picture()"),
+    /Inactive/,
+  );
+  await assert.rejects(approvePending(), /Inactive author/);
+  await manage("resume");
+  await assert.rejects(choose(member, "Stale"), { code: "42501" });
+  const newSid = crypto.randomUUID();
+  await observer.query("insert into auth.sessions(id,user_id) values ($1,$2)", [
+    newSid,
+    novice,
+  ]);
+  await member.query(`set test.sid='${newSid}'`);
+  await race(
+    member,
+    () => choose(member, "NewProfile"),
+    admin,
+    () => manage("reset"),
+  );
+  await assert.rejects(choose(member, "New_Pr0file"), { code: "22023" });
+  await choose(member, "NextWalker");
+  await race(
+    admin,
+    () => manage("delete"),
+    clients[7],
+    () =>
+      clients[7].query(
+        "select registration_attempt($1,$2,$3,'novice@example.invalid','signup','Example',true)",
+        [intakeToken, crypto.randomUUID(), crypto.randomUUID()],
+      ),
+    /Registration denied/,
+  );
+  await assert.rejects(choose(member, "Closed"));
+  await assert.rejects(decision(admin, novice, "resume"));
+  console.log(
+    "Concurrent removal vs seal, block vs publication, suspension vs reservation, rename vs reset and deletion vs registration passed.",
   );
 } finally {
   await Promise.all(clients.map((c) => c.end()));

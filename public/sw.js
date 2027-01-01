@@ -1,6 +1,6 @@
 // The directory data lives separately in fs-water-directory-v2 (see lib/offline.ts).
 // npm run build fingerprints the worker and all public shell inputs.
-const shell = "fs-water-shell-6fe917aa4681ea87";
+const shell = "fs-water-shell-968734b3641895eb";
 const files = [
   "/offline.html",
   "/offline.css",

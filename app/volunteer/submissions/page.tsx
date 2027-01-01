@@ -74,6 +74,11 @@ export default async function History({
                     {row.volunteer_feedback ||
                       "No volunteer feedback was recorded. Check with an administrator before returning."}
                   </p>
+                  {!row.reinspection_of && (
+                    <a href="/volunteer/collect">
+                      Submit a corrected observation on site
+                    </a>
+                  )}
                   {row.reinspection_of && (
                     <a
                       href={

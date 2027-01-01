@@ -1,5 +1,7 @@
 import { fieldSession } from "../../../lib/session";
 import { redirect } from "next/navigation";
+import { PictureUpload } from "./picture";
+import { PictureControl } from "./control";
 import { member } from "../member";
 import { Standing } from "../summary";
 import { Submit } from "../../feedback";
@@ -8,7 +10,7 @@ async function save(form: FormData) {
   const session = await fieldSession();
   if (!session) redirect("/login");
   const { error } = await session.client.rpc("save_profile", {
-    p_handle: String(form.get("username")),
+    p_handle: String(form.get("username")).normalize("NFKC"),
     p_avatar: String(form.get("avatar")),
     p_listed: form.has("listed"),
   });
@@ -19,6 +21,8 @@ export default async function Profile({
 }: {
   searchParams: Promise<{ status?: string }>;
 }) {
+  const session = await fieldSession();
+  if (!session) redirect("/login");
   const user = await member();
   const { status } = await searchParams;
   return (
@@ -38,6 +42,8 @@ export default async function Profile({
               </p>
             )}
             <Standing user={user} />
+            {user.picture && <PictureControl ticket={user.picture} />}
+            <PictureUpload id={session.id} />
             <form action={save}>
               <fieldset>
                 <legend>

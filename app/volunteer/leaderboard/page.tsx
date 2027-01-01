@@ -1,19 +1,35 @@
+import { Pagination, pageNumber } from "../../pagination";
+import { PictureControl } from "../profile/control";
 import { MonthBoard } from "./month";
 import { member } from "../member";
 import { Avatar } from "../summary";
 export default async function Leaderboard({
   searchParams,
 }: {
-  searchParams: Promise<{ period?: string; month?: string }>;
+  searchParams: Promise<{
+    period?: string;
+    report?: string;
+    page?: string;
+    final?: string;
+    month?: string;
+  }>;
 }) {
-  const { period, month } = await searchParams;
+  const { period, month, report, page, final } = await searchParams;
+  const current = pageNumber(page);
   const range = period === "month" || period === "week" ? period : "all";
-  const user = range === "month" ? null : await member(range);
+  const user = range === "month" ? null : await member(range, current);
   return (
     <div className="field" role="main">
       <div className="field-wrap">
         <a href="/volunteer">← Volunteer portal</a>
         <h1>Volunteer leaderboard</h1>
+        {report && (
+          <p role="status">
+            {report === "saved"
+              ? "Picture reported."
+              : "Could not report picture."}
+          </p>
+        )}
         <nav className="period">
           {Object.entries({
             all: "All time",
@@ -31,14 +47,18 @@ export default async function Leaderboard({
         </nav>
         {range === "month" ? (
           <>
-            <MonthBoard month={month} />
+            <MonthBoard
+              month={month}
+              page={current}
+              final={pageNumber(final)}
+            />
             <a href="/volunteer/profile">Manage visibility</a>
           </>
         ) : (
           <>
             {" "}
             <p>
-              Weeks start Monday (Central time). Ties sort by username.
+              Weeks start Monday (Central time). Tied scores share rank.
               Prioritize safety on visits.
             </p>
             {!user ? (
@@ -66,6 +86,9 @@ export default async function Leaderboard({
                         {row.username}
                         {row.me ? " (you)" : ""}
                       </h2>
+                      {row.picture && !row.me && (
+                        <PictureControl ticket={row.picture} report />
+                      )}
                       <p>
                         {row.units / 2} points · {row.fountains} fountains ·{" "}
                         {row.businesses} businesses · {row.visits} reinspections
@@ -73,6 +96,11 @@ export default async function Leaderboard({
                     </div>
                   </section>
                 ))}
+                <Pagination
+                  page={current}
+                  total={user.total}
+                  params={{ period: range }}
+                />
               </>
             )}
           </>

@@ -1,4 +1,5 @@
 import "server-only";
+import { emailLanguage } from "./email-language";
 import { createClient } from "@supabase/supabase-js";
 import { publicClient } from "./directory";
 // Never accept a caller-supplied destination. Only a live admin may claim a send.
@@ -64,7 +65,9 @@ export async function sendInvitation(
       if (!error) delivered_to = data.recipient;
     } else {
       const { data: invited, error } =
-        await service.auth.admin.inviteUserByEmail(data.email);
+        await service.auth.admin.inviteUserByEmail(data.email, {
+          data: { language: emailLanguage(data.language) },
+        });
       if (!error) delivered_to = invited.user?.id ?? null;
     }
   } catch {

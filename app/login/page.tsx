@@ -1,8 +1,18 @@
+import {
+  EmailLanguage,
+  PublicLanguage,
+  LanguagePicker,
+  Bilingual as T,
+} from "../language";
 import { login, logout } from "./actions";
 import { AccessCard } from "../portal";
 import { SessionButton } from "../feedback";
-import { serverClient } from "../../lib/directory";
-import { roleFor, sessionToken } from "../../lib/session";
+
+import {
+  eligibleForOrientation,
+  roleFor,
+  sessionToken,
+} from "../../lib/session";
 import { redirect } from "next/navigation";
 import { SignOutNotice } from "../private-guard";
 export const metadata = {
@@ -18,48 +28,90 @@ export default async function Login({
   const token = await sessionToken();
   const role = await roleFor(token);
   if (role) redirect(role === "admin" ? "/admin" : "/volunteer");
-  if (token && (await serverClient(token).rpc("can_train")).data === true)
+  if (token && (await eligibleForOrientation(token)))
     redirect("/volunteer/onboarding");
   const { status } = await searchParams;
   return (
-    <AccessCard title="Volunteer sign in">
-      {(status === "out" || status === "local") && <SignOutNotice />}
-      <p>For volunteers and administrators.</p>
-      {status === "failed" && (
-        <p role="alert">
-          Sign-in failed. Check your credentials or ask FSSP to confirm your
-          access.
-        </p>
-      )}
-      {status === "out" && <p role="status">You’re signed out.</p>}
-      {status === "local" && (
-        <p role="alert">
-          Signed out on this device. We couldn’t confirm server sign-out.
-        </p>
-      )}
-      <form action={login} className="grid gap-4">
-        <label>
-          Email address
-          <input name="email" type="email" autoComplete="email" required />
-        </label>
-        <label>
-          Password
-          <input
-            name="password"
-            type="password"
-            autoComplete="current-password"
-            required
-          />
-        </label>
-        <SessionButton signingIn>Sign in</SessionButton>
-      </form>
-      <a href="/login/password">Invitation or password recovery</a>
-      <a href="/volunteer/apply">Become a volunteer</a>
-      {token && (
-        <form action={logout}>
-          <SessionButton>Sign out of previous session</SessionButton>
+    <PublicLanguage>
+      <AccessCard
+        title={<T en="Volunteer sign in" es="Acceso de voluntarios" />}
+      >
+        <LanguagePicker />
+        {(status === "out" || status === "local") && <SignOutNotice />}
+        <a href="/login/register">
+          <T en="Register as a volunteer" es="Registrarme como voluntario" />
+        </a>
+        {status === "verified" && (
+          <p role="status">
+            <T
+              en="Email verified. Sign in to continue."
+              es="Correo verificado. Inicia sesión."
+            />
+          </p>
+        )}
+        {status === "failed" && (
+          <p role="alert">
+            <T
+              en="Sign-in failed. Check your credentials or ask FSSP to confirm your access."
+              es="No se pudo iniciar sesión. Revisa tus datos o consulta con FSSP."
+            />
+          </p>
+        )}
+        {status === "out" && (
+          <p role="status">
+            <T en="You’re signed out." es="Sesión cerrada." />
+          </p>
+        )}
+        {status === "local" && (
+          <p role="alert">
+            <T
+              en="Signed out on this device. We couldn’t confirm server sign-out."
+              es="Sesión cerrada en este dispositivo. No pudimos confirmar el cierre en el servidor."
+            />
+          </p>
+        )}
+        <form action={login} className="grid gap-4">
+          <EmailLanguage onlySelected />
+          <label>
+            <T en="Email address" es="Correo electrónico" />
+            <input name="email" type="email" autoComplete="email" required />
+          </label>
+          <label>
+            <T en="Password" es="Contraseña" />
+            <input
+              name="password"
+              type="password"
+              autoComplete="current-password"
+              required
+            />
+          </label>
+          <SessionButton signingIn>
+            <T en="Sign in" es="Iniciar sesión" />
+          </SessionButton>
         </form>
-      )}
-    </AccessCard>
+        <a href="/login/password">
+          <T
+            en="Invitation or password recovery"
+            es="Invitación o recuperación de contraseña"
+          />
+        </a>
+        <a href="/login/register?step=verify">
+          <T
+            en="Verify email or resend code"
+            es="Verificar correo o reenviar código"
+          />
+        </a>
+        {token && (
+          <form action={logout}>
+            <SessionButton>
+              <T
+                en="Sign out of previous session"
+                es="Cerrar sesión anterior"
+              />
+            </SessionButton>
+          </form>
+        )}
+      </AccessCard>
+    </PublicLanguage>
   );
 }

@@ -1,0 +1,1 @@
+{{ if and .Data (eq (printf "%v" .Data.language) "es") }}Verifica tu correo de ARWater{{ else }}Verify your ARWater email{{ end }}

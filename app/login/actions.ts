@@ -1,10 +1,11 @@
 "use server";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { publicClient, serverClient } from "../../lib/directory";
+import { publicClient } from "../../lib/directory";
 import {
   cookieName,
   secure,
+  eligibleForOrientation,
   roleFor,
   endSession,
   sessionToken,
@@ -21,9 +22,10 @@ export async function login(form: FormData) {
     !password
   )
     redirect(failure);
-  let session;
+  let session, auth;
   try {
-    const { data } = await publicClient().auth.signInWithPassword({
+    auth = publicClient().auth;
+    const { data } = await auth.signInWithPassword({
       email: email.trim(),
       password,
     });
@@ -34,8 +36,7 @@ export async function login(form: FormData) {
   if (!session?.access_token) redirect(failure);
   const token = session.access_token;
   const role = await roleFor(token);
-  const training =
-    !role && (await serverClient(token).rpc("can_train")).data === true;
+  const training = !role && (await eligibleForOrientation(token));
   const lifetime = Math.min(
     3600,
     Math.floor(session.expires_at - Date.now() / 1000),
@@ -49,6 +50,14 @@ export async function login(form: FormData) {
     await endSession(token);
     redirect(failure);
   }
+  // Only sync a selected preference on the verified user's own in-memory session.
+  // No privileged lookup by email, and a preference failure cannot change login.
+  const language = form.get("language");
+  if (
+    (language === "es" || language === "en") &&
+    session.user.user_metadata?.language !== language
+  )
+    await auth.updateUser({ data: { language } }).catch(() => {});
   const previous = await sessionToken();
   if (previous && previous !== token) await endSession(previous);
   (await cookies()).set(cookieName, token, {

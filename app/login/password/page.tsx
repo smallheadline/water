@@ -9,11 +9,13 @@ export const metadata = {
 export default async function Password({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string; type?: string }>;
+  searchParams: Promise<{ lang?: string; status?: string; type?: string }>;
 }) {
-  const { status, type } = await searchParams;
+  const { status, type, lang } = await searchParams;
   return (
-    <PublicLanguage>
+    <PublicLanguage
+      initialLanguage={lang === "es" || lang === "en" ? lang : undefined}
+    >
       <AccessCard
         title={
           <Bilingual

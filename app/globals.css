@@ -1186,3 +1186,10 @@ a[href]:active {
     display: none;
   }
 }
+
+.register-link {margin-left:auto;padding:12px;color:var(--blue);font-size:14px;font-weight:650}
+@media(max-width:480px){header:has(.register-link){height:auto;flex-wrap:wrap}.register-link{padding-inline:4px}}
+
+.record {padding:12px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.record summary{cursor:pointer;min-height:44px;font-weight:650}
+.record a{display:inline-block; padding-block:10px}

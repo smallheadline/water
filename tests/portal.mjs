@@ -55,11 +55,24 @@ const applicant = {
   attempts: 0,
   history: [],
 };
+const signupLanguages = [],
+  loginLanguages = [],
+  inviteLanguages = [],
+  recoveryLanguages = [];
+let applicationLanguage, resendLanguage;
 let sent = 0,
   delivered = false,
   applied = false,
   trained = false,
   eligible = false;
+const communityKey = "sb_secret_fixture_" + crypto.randomUUID();
+let grant,
+  signup = false,
+  resend = false,
+  openTraining = false,
+  portrait,
+  visibleImage = false;
+const photoId = crypto.randomUUID();
 let redeemed = false;
 let adminReads = 0,
   adminWrites = 0;
@@ -77,9 +90,76 @@ const mock = createServer(async (req, res) => {
     res.writeHead(status, { "Content-Type": "application/json" });
     res.end(JSON.stringify(value));
   };
+
+  const bodyJSON = async () => {
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    return JSON.parse(body);
+  };
+  if (req.headers.apikey === communityKey) {
+    if (
+      req.url === "/storage/v1/object/profile-images/" + photoId + ".webp" &&
+      req.method === "POST"
+    ) {
+      const blocks = [];
+      for await (const b of req) blocks.push(b);
+      portrait = Buffer.concat(blocks);
+      return send({ Key: "private" });
+    }
+    if (req.url === "/rest/v1/rpc/commit_picture" && portrait) {
+      const data = await bodyJSON();
+      visibleImage =
+        data.ticket === photoId &&
+        data.owner_id === profile.id &&
+        data.bytes === portrait.length &&
+        /^[a-f0-9]{64}$/.test(data.content_hash);
+      return send(null, visibleImage ? 200 : 400);
+    }
+    if (req.url === "/rest/v1/rpc/picture_cleanup") return send([]);
+    if (
+      req.url.endsWith("/profile-images/" + photoId + ".webp") &&
+      visibleImage
+    ) {
+      res.writeHead(200, { "Content-Type": "image/webp" });
+      return res.end(portrait);
+    }
+    return send({}, 403);
+  }
+  if (req.url === "/rest/v1/rpc/registration_attempt") {
+    const args = await bodyJSON();
+    if (
+      args.intake_token !== intakeToken ||
+      args.email_address !== applicant.email
+    )
+      return send(false);
+    if (args.purpose_name === "signup" && args.agreed) grant = args.grant_id;
+    return send(true);
+  }
+  if (req.url.startsWith("/auth/v1/signup")) {
+    const data = await bodyJSON();
+    signup = !!grant && data.data.registration === grant;
+    if (signup) {
+      profile.user_metadata.language = data.data.language;
+      signupLanguages.push(data.data.language);
+    }
+    return send(profile);
+  }
+  if (req.url.startsWith("/auth/v1/resend")) {
+    const body = await bodyJSON();
+    resend = body.type === "signup" && !body.data;
+    resendLanguage = profile.user_metadata.language;
+    return send({});
+  }
   const privileged = req.headers.apikey === secret;
   if (req.headers.apikey === invitationKey) {
     if (req.url.startsWith("/auth/v1/invite") && role === "admin") {
+      const mail = await bodyJSON();
+      if (
+        mail.email !== applicant.email ||
+        Object.keys(mail.data).join() !== "language"
+      )
+        return send({}, 400);
+      inviteLanguages.push(mail.data.language);
       sent++;
       return send(profile);
     }
@@ -100,6 +180,7 @@ const mock = createServer(async (req, res) => {
     let body = "";
     for await (const part of req) body += part;
     const args = JSON.parse(body);
+    applicationLanguage = args.p.language;
     applied =
       args.p.email === applicant.email &&
       args.intake_token === intakeToken &&
@@ -279,7 +360,26 @@ const mock = createServer(async (req, res) => {
     req.headers.authorization !== "Bearer " + active
   )
     return send({ code: "42501", message: "Denied" }, 403);
+  if (req.url.startsWith("/auth/v1/recover")) {
+    const body = await bodyJSON();
+    if (body.email !== applicant.email || body.data) return send({}, 400);
+    recoveryLanguages.push(profile.user_metadata.language);
+    return send({});
+  }
   if (req.url === "/auth/v1/verify") {
+    const otp = await bodyJSON();
+    if (otp.type === "signup") {
+      if (otp.token !== "876543" || !resend || !signup) return unauthorized();
+      openTraining = true;
+      role = null;
+      return send({
+        access_token: "fixture-password-token",
+        refresh_token: crypto.randomUUID(),
+        expires_in: 3600,
+        token_type: "bearer",
+        user: profile,
+      });
+    }
     if (redeemed) return unauthorized();
     redeemed = true;
     return send({
@@ -316,7 +416,78 @@ const mock = createServer(async (req, res) => {
   }
   if (!active || req.headers.authorization !== "Bearer " + active)
     return unauthorized();
+  if (req.url === "/auth/v1/user" && req.method === "PUT") {
+    const body = await bodyJSON();
+    if (!body.data || Object.keys(body.data).join() !== "language")
+      return send({}, 400);
+    loginLanguages.push(body.data.language);
+    profile.user_metadata.language = body.data.language;
+    return send(profile);
+  }
   if (req.url === "/auth/v1/user") return send(profile);
+  if (req.url === "/rest/v1/rpc/registration_orientation")
+    return send(openTraining ? "Walker" : null);
+  if (req.url === "/rest/v1/rpc/finish_registration" && openTraining) {
+    openTraining = false;
+    role = "volunteer";
+    return send(null);
+  }
+  if (req.url === "/rest/v1/rpc/my_qualification" && role)
+    return send("provisional");
+  if (req.url === "/rest/v1/rpc/reserve_picture" && role) return send(photoId);
+  if (req.url === "/rest/v1/rpc/picture_visible" && role)
+    return send(visibleImage && (await bodyJSON()).ticket === photoId);
+  if (req.url === "/rest/v1/rpc/picture_action" && role) {
+    visibleImage = false;
+    return send(null);
+  }
+  if (req.url === "/rest/v1/rpc/picture_usage" && role === "admin")
+    return send({
+      capacity: 1024,
+      current: 1,
+      reserved: 2,
+      bytes: 100,
+      used: 4,
+      backlog: 1,
+    });
+  if (req.url === "/rest/v1/rpc/management_records" && role === "admin") {
+    const args = await bodyJSON();
+    if (args.p_tab === "history" && args.p_member === profile.id)
+      return send({
+        handle: "Sample",
+        total: 1,
+        inspections: [
+          { id: locationID, name: "History fixture", status: "pending" },
+        ],
+      });
+    if (args.p_search === "absent") return send({ locations: [], total: 0 });
+    return send({
+      total: 21,
+      reported: 0,
+      users: [
+        {
+          handle: "Sample",
+          id: profile.id,
+          role: "volunteer",
+          state: "active",
+          provisional: true,
+        },
+      ],
+      locations: [
+        {
+          id: locationID,
+          name: "Isolated",
+          address: "Test",
+          status: "published",
+          condition: "working",
+          kind: "business",
+          revision: 1,
+        },
+      ],
+    });
+  }
+  if (req.url === "/rest/v1/rpc/username_rules" && role === "admin")
+    return send([]);
   if (req.url === "/rest/v1/rpc/can_train") return send(eligible);
   if (req.url === "/rest/v1/rpc/complete_training" && eligible) {
     trained = true;
@@ -355,10 +526,12 @@ const mock = createServer(async (req, res) => {
       attempt: crypto.randomUUID(),
       email: applicant.email,
       existing: false,
+      language: applicationLanguage,
     });
   if (req.url === "/rest/v1/rpc/volunteer_summary" && role)
     return send({
       username: "Isolated",
+      picture: visibleImage ? photoId : null,
       avatar: "drop",
       chosen: true,
       listed: true,
@@ -386,6 +559,15 @@ const mock = createServer(async (req, res) => {
   if (req.url === "/rest/v1/rpc/save_profile" && role) return send(null);
   if (req.url === "/rest/v1/rpc/admin_engagement" && role === "admin")
     return send({
+      counts: {
+        members: 0,
+        ledger: 0,
+        volunteers: 0,
+        listed: 0,
+        overdue: 0,
+        reports: 0,
+        schedule: 0,
+      },
       members: [],
       ledger: [],
       reports: [],
@@ -555,6 +737,7 @@ const child = spawn(
       SUPABASE_EVIDENCE_SECRET_KEY: secret,
       INDEXNOW_KEY: "a1".repeat(16),
       SUPABASE_INVITATION_SECRET_KEY: invitationKey,
+      SUPABASE_COMMUNITY_SECRET_KEY: communityKey,
       ARWATER_INTAKE_TOKEN: intakeToken,
       NEXT_TELEMETRY_DISABLED: "1",
       ARWATER_TEST_ORIGIN: "http://127.0.0.1:" + mock.address().port,
@@ -620,6 +803,33 @@ try {
       publicFixture = false;
     });
   }
+  const { registration } = await import("./signup.mjs");
+  await registration(page, origin, applicant.email, sample, photoId);
+  expect(visibleImage).toBe(false);
+  expect(signup && resend).toBe(true);
+  expect(signupLanguages).toEqual(["en", "es"]);
+  expect(resendLanguage).toBe("es");
+  expect(loginLanguages).toEqual(["en"]);
+  expect(profile.user_metadata.role).toBe("admin"); // No impact on volunteer access.
+
+  active = "";
+  await context.clearCookies();
+  await page.evaluate(() => localStorage.removeItem("fs-water-language"));
+  for (const lang of ["es", "en"]) {
+    profile.user_metadata.language = lang;
+    await page.goto("/login/password?type=recovery&lang=" + lang);
+    await expect(page.getByLabel("Language / Idioma")).toHaveValue(lang);
+    await page.locator("details summary").click();
+    await page.locator('details input[type="email"]').fill(applicant.email);
+    await page
+      .getByRole("button", {
+        name: lang === "es" ? "Enviar código" : "Send code",
+        exact: true,
+      })
+      .click();
+    await page.waitForURL("**/login/password?status=sent");
+  }
+  expect(recoveryLanguages).toEqual(["es", "en"]);
   await visit("/volunteer/apply", "/volunteer/apply");
   await page.getByLabel("Preferred name").fill(applicant.preferred);
   await page.getByLabel("Email", { exact: true }).fill(applicant.email);
@@ -627,11 +837,14 @@ try {
   await page.getByRole("checkbox").check();
   expect((await page.content()).includes(intakeToken)).toBe(false);
   await page.waitForTimeout(1600);
-  await page.getByRole("button", { name: "Submit application" }).click();
+  await page.getByLabel("Language / Idioma").selectOption("es");
+  await page.getByRole("button", { name: "Enviar solicitud" }).click();
   await expect(
-    page.getByRole("status").filter({ hasText: "FSSP reviews" }),
+    page.getByRole("status").filter({ hasText: "FSSP revisa" }),
   ).toBeVisible();
   expect(applied).toBe(true);
+  expect(applicationLanguage).toBe("es");
+  await page.getByLabel("Language / Idioma").selectOption("en");
   expect(await page.content()).not.toContain(applicant.email);
   for (const status of ["done", "failed"]) {
     await page.goto("/login/password?type=invite");
@@ -663,7 +876,11 @@ try {
   ])
     await visit(path, "/login");
   const blocked = async () => {
-    for (const path of ["/api/field", "/api/field/photo"]) {
+    for (const path of [
+      "/api/field",
+      "/api/field/photo",
+      "/api/profile/image",
+    ]) {
       const response = await page.request.post(path, {
         headers: {
           Origin: origin,
@@ -722,6 +939,7 @@ try {
       await expect(page.getByText("Profile saved.")).toBeVisible();
     }
   }
+  await visit("/admin/manage", "/volunteer");
   await visit("/admin/engagement", "/volunteer");
   await visit("/admin/applications", "/volunteer");
   await visit(
@@ -912,6 +1130,21 @@ try {
   role = "admin";
   await signIn();
   await expect(page).toHaveURL(origin + "/admin");
+  await visit("/admin/manage", "/admin/manage");
+  await page.getByRole("link", { name: "Next", exact: true }).click();
+  await expect(page.getByText("Page 2 of 2")).toBeVisible();
+  await page.getByRole("searchbox").fill("absent");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(page.getByText("0 results")).toBeVisible();
+  await page.getByRole("link", { name: "Accounts" }).click();
+  await expect(
+    page.locator("summary").filter({ hasText: "Sample" }),
+  ).toBeVisible();
+  await page.getByText("Profile storage and cleanup").click();
+  await expect(page.getByText(/4 of 1024 slots/)).toBeVisible();
+  await page.locator("summary").filter({ hasText: "Sample" }).click();
+  await page.getByRole("link", { name: "View inspections" }).click();
+  await expect(page.getByText(/History fixture/)).toBeVisible();
   await visit("/admin/engagement", "/admin/engagement");
   for (const route of [
     "/admin/program",
@@ -931,6 +1164,7 @@ try {
   await page.waitForURL(/applications\?status=/);
   await expect(page.getByText(/Email requested/)).toBeVisible();
   expect(sent).toBe(1);
+  expect(inviteLanguages).toEqual(["es"]);
   expect(delivered).toBe(true);
   expect(await page.content()).not.toContain(invitationKey);
   const csv = await page.request.get("/admin/engagement/export");

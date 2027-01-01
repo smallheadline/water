@@ -25,6 +25,9 @@ export async function crawl(browser, origin, id, listed) {
   for (const url of [
     "/admin",
     "/admin/service/export",
+    "/login/register",
+    "/admin/manage",
+    "/api/profile/image",
     "/login",
     "/volunteer/submissions",
     "/volunteer/apply",

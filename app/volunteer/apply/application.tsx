@@ -1,6 +1,6 @@
 "use client";
 import { useActionState } from "react";
-import { PublicHeader, useLanguage } from "../../language";
+import { EmailLanguage, PublicHeader, useLanguage } from "../../language";
 import { apply } from "./action";
 export default function Application({ ticket }: { ticket: string }) {
   const { t } = useLanguage();
@@ -10,7 +10,13 @@ export default function Application({ ticket }: { ticket: string }) {
       <PublicHeader />
       <div className="field" role="main">
         <div className="field-wrap">
-          <h1>{t("Become a volunteer", "Solicitud de voluntariado")}</h1>
+          <h1>{t("Invitation request", "Solicitud de invitación")}</h1>
+          <a href="/login/register">
+            {t(
+              "Register directly without an invitation",
+              "Regístrate sin invitación",
+            )}
+          </a>
           {!ticket ? (
             <p role="alert">
               {t(
@@ -27,6 +33,7 @@ export default function Application({ ticket }: { ticket: string }) {
             </p>
           ) : (
             <form action={submit}>
+              <EmailLanguage />
               <input type="hidden" name="ticket" value={ticket} />
               <p>
                 {t(

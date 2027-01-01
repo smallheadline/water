@@ -1,4 +1,5 @@
 "use server";
+import { emailLanguage } from "../../../lib/email-language";
 import { intakeToken } from "../../../lib/intake-server";
 import { verifyForm } from "../../../lib/application-ticket";
 import { z } from "zod";
@@ -25,7 +26,11 @@ export async function apply(_previous: string, form: FormData) {
     const { error } = await publicClient().rpc("apply_volunteer", {
       intake_token,
       ticket,
-      p: { ...input.data, agree: true },
+      p: {
+        ...input.data,
+        agree: true,
+        language: emailLanguage(form.get("language")),
+      },
     });
     return error ? "retry" : "sent";
   } catch {

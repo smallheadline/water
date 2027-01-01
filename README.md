@@ -4,6 +4,10 @@ Fort Smith Students for Progress (FSSP) founded ARWater with the Fort Smith Wate
 
 See the [Phase 7B distribution guide](DISTRIBUTION.md) for canonical URL setup, DNS, HTTPS, printed QR codes, the bilingual low-data directory, device tests and the Capacitor assessment.
 
+## Phase 9 · Volunteer access and moderation
+
+Follow the [Phase 9 staging, production and rollback guide](PHASE9.md) after 00900. It supersedes earlier invitation-only setup instructions. Registration starts at `/login/register`. The administrator workspace is `/admin/manage`. New profiles are private by default. Keep hosted public signup disabled until the registration hook is tested and rollout is approved.
+
 ## Phase 8B.2 · Field inspections and corrections
 
 After 00800, review and run `supabase/migrations/20261230000900_field_review.sql` once as the migration owner after authorization. Coordinate the portal update with the SQL change. Refresh open volunteer and review tabs. Old admin forms cannot provide the new correction or closure evidence fields. No new keys, buckets or services are needed.

@@ -9,7 +9,7 @@ export function SessionButton({
   className,
   signingIn = false,
 }: {
-  children: string;
+  children: React.ReactNode;
   className?: string;
   signingIn?: boolean;
 }) {

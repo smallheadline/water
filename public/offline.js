@@ -67,7 +67,25 @@ function connection() {
       )
     : t("Offline · Saved copy", "Sin conexión · Copia guardada");
 }
-window.addEventListener("online", connection);
+window.addEventListener("online", () => {
+  connection();
+  // Some browsers briefly report connectivity while restoring a saved page.
+  setTimeout(async () => {
+    if (!navigator.onLine) return;
+    try {
+      const live = await fetch("/api/v2/locations", {
+        cache: "no-store",
+        credentials: "omit",
+        redirect: "error",
+        referrerPolicy: "no-referrer",
+      });
+      if (live.ok && navigator.onLine)
+        location.replace(es ? "/es/directory" : "/directory");
+    } catch {
+      /* Keep the timestamped directory until the next retry. */
+    }
+  }, 600);
+});
 window.addEventListener("offline", connection);
 connection();
 

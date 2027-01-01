@@ -25,9 +25,16 @@ export function useOffline() {
 const Language = createContext({
   alternate: "",
   es: false,
+  selected: false,
   choose: (_es: boolean) => {},
 });
-export function PublicLanguage({ children }: { children: React.ReactNode }) {
+export function PublicLanguage({
+  children,
+  initialLanguage,
+}: {
+  children: React.ReactNode;
+  initialLanguage?: "en" | "es";
+}) {
   const path = usePathname();
   const router = useRouter();
   const spanish = spanishPath(path);
@@ -37,9 +44,33 @@ export function PublicLanguage({ children }: { children: React.ReactNode }) {
     base === "/about" ||
     base === "/directory" ||
     base.startsWith("/location/");
-  const [preference, set] = useState(false);
+  // Public pages are dynamic. Revalidate on reconnect and return from a background tab.
+  useEffect(() => {
+    if (!routed || base === "/about") return;
+    const refresh = () => {
+      if (document.hidden || !navigator.onLine) return;
+      if (base === "/") window.dispatchEvent(new Event("directory-refresh"));
+      else router.refresh();
+    };
+    const restored = (e: PageTransitionEvent) => {
+      if (e.persisted) refresh();
+    };
+    const timer = setInterval(refresh, 120000);
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("pageshow", restored);
+    if (base !== "/") window.addEventListener("online", refresh);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("online", refresh);
+      window.removeEventListener("pageshow", restored);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [base, routed, router]);
+  const [preference, set] = useState<boolean>();
   const [offlineChoice, setOfflineChoice] = useState<boolean>();
-  const es = routed ? (offlineChoice ?? spanish) : preference;
+  const es = routed
+    ? (offlineChoice ?? spanish)
+    : (preference ?? initialLanguage === "es");
   useEffect(() => {
     if (offlineChoice === undefined) return;
     function reconnect() {
@@ -52,7 +83,8 @@ export function PublicLanguage({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (routed) return;
     try {
-      set(localStorage.getItem(key) === "es");
+      const stored = localStorage.getItem(key);
+      if (stored === "en" || stored === "es") set(stored === "es");
     } catch {}
   }, [routed]);
   useEffect(() => {
@@ -73,7 +105,12 @@ export function PublicLanguage({ children }: { children: React.ReactNode }) {
   }
   return (
     <Language.Provider
-      value={{ es, choose, alternate: routed ? localized(base, !es) : "" }}
+      value={{
+        es,
+        selected: preference !== undefined,
+        choose,
+        alternate: routed ? localized(base, !es) : "",
+      }}
     >
       {children}
     </Language.Provider>
@@ -104,6 +141,17 @@ export function useLanguage() {
   }
   return { es, t, status, operation, locale: es ? "es-US" : "en-US" };
 }
+// A browser with no saved choice must not reset an existing account to English.
+export function EmailLanguage({
+  onlySelected = false,
+}: {
+  onlySelected?: boolean;
+}) {
+  const { es, selected } = useContext(Language);
+  if (onlySelected && !selected) return null;
+  return <input type="hidden" name="language" value={es ? "es" : "en"} />;
+}
+
 export function LanguagePicker() {
   const { es, choose, alternate } = useContext(Language);
   return (
@@ -147,8 +195,8 @@ export function PublicHeader() {
         <a href={localized("/", es)}>{t("Map", "Mapa")}</a>
         <a href={localized("/directory", es)}>{t("List view", "Lista")}</a>
         <a href={localized("/about", es)}>{t("About", "Información")}</a>
-        <a href="/volunteer/apply">
-          {t("Become a volunteer", "Solicitar voluntariado")}
+        <a href="/login/register">
+          {t("Register as a volunteer", "Registrarme como voluntario")}
         </a>
       </nav>
     </>

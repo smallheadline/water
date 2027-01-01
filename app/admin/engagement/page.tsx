@@ -1,3 +1,4 @@
+import { Pagination, pageNumber } from "../../pagination";
 import { redirect } from "next/navigation";
 import { administrator } from "../access";
 import { engagement, metrics } from "./data";
@@ -64,10 +65,31 @@ function Decision({
 export default async function Management({
   searchParams,
 }: {
-  searchParams: Promise<{ result?: string }>;
+  searchParams: Promise<{
+    result?: string;
+    members?: string;
+    schedule?: string;
+    ledger?: string;
+    reports?: string;
+  }>;
 }) {
-  const d = await engagement();
-  const { result } = await searchParams;
+  const query = await searchParams;
+  const { result } = query;
+  const pages = {
+    members: pageNumber(query.members),
+    reports: pageNumber(query.reports),
+    ledger: pageNumber(query.ledger),
+    schedule: pageNumber(query.schedule),
+  };
+  const params = Object.fromEntries(
+    Object.entries(pages).map(([k, v]) => [k, String(v)]),
+  );
+  const d = await engagement({
+    p_members: pages.members,
+    p_reports: pages.reports,
+    p_ledger: pages.ledger,
+    p_schedule: pages.schedule,
+  });
   if (!d)
     return (
       <p role="alert">
@@ -110,6 +132,13 @@ export default async function Management({
             <Decision target={r.id} action="resolve" />
           </article>
         ))}
+        <Pagination
+          page={pages.reports}
+          total={d.counts.reports}
+          field="reports"
+          label="reports"
+          params={params}
+        />
       </section>
       <section className="board">
         <h2>Reinspection schedule</h2>
@@ -124,6 +153,13 @@ export default async function Management({
             {s.overdue ? "Overdue" : "Due"} {localDate(s.due)}
           </article>
         ))}
+        <Pagination
+          page={pages.schedule}
+          total={d.counts.schedule}
+          field="schedule"
+          label="schedule"
+          params={params}
+        />
       </section>
       <section className="board">
         <h2>Volunteer accounts</h2>
@@ -131,9 +167,18 @@ export default async function Management({
           <article key={m.handle}>
             <b>{m.handle}</b> · {m.role} · {m.contributions} credits ·{" "}
             {m.units / 2} points
-            {m.chosen && <Decision target={m.assignment} action="reset" />}
+            {m.chosen && m.role === "volunteer" && (
+              <Decision target={m.assignment} action="reset" />
+            )}
           </article>
         ))}
+        <Pagination
+          page={pages.members}
+          total={d.counts.members}
+          field="members"
+          label="members"
+          params={params}
+        />
       </section>
       <section className="board">
         <h2>Points ledger</h2>
@@ -155,6 +200,13 @@ export default async function Management({
             )}
           </article>
         ))}
+        <Pagination
+          page={pages.ledger}
+          total={d.counts.ledger}
+          field="ledger"
+          label="ledger"
+          params={params}
+        />
       </section>
     </>
   );

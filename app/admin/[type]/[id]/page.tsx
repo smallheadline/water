@@ -149,6 +149,30 @@ export default async function Detail({
         {r.kind} · {managed && r.is_public ? "Published" : r.status}
       </div>
       <h1>{r.name}</h1>
+      {!managed && r.status === "pending" && r.nearby_blocks?.length > 0 && (
+        <section className="board" role="alert">
+          <h2>Blocked site nearby</h2>
+          <p>
+            Compare the measured position, pin and site evidence before
+            approval. A nearby fixture may be a different source.
+          </p>
+          <ul>
+            {r.nearby_blocks.map(
+              (b: {
+                id: string;
+                name: string;
+                address: string;
+                metres: number;
+              }) => (
+                <li key={b.id}>
+                  <a href={"/admin/location/" + b.id}>{b.name}</a> · {b.address}{" "}
+                  · about {b.metres} m away
+                </li>
+              ),
+            )}
+          </ul>
+        </section>
+      )}
       {done && (
         <p role="status" className="admin-alert">
           Saved · Current status {r.status}

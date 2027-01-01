@@ -63,9 +63,17 @@ export default function Finder() {
       window.removeEventListener("online", reconnect);
     };
   }, []);
+  const lastRefresh = useRef(0);
+  const [refresh, reload] = useState(0);
+  useEffect(() => {
+    const update = () => reload((n) => n + 1);
+    window.addEventListener("directory-refresh", update);
+    return () => window.removeEventListener("directory-refresh", update);
+  }, []);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   useEffect(() => {
-    if (state !== "loading") return;
+    if (state !== "loading" && lastRefresh.current === refresh) return;
+    lastRefresh.current = refresh;
     const controller = new AbortController();
     async function load() {
       try {
@@ -81,6 +89,9 @@ export default function Finder() {
         if (!Array.isArray(data) || controller.signal.aborted)
           return setFailure();
         setSites(data);
+        select(
+          (current) => current && data.find((s: Site) => s.id === current.id),
+        );
         setState("ready");
         const time = response.headers.get("X-FSSP-Public-Sync");
         if (time && Number.isFinite(Date.parse(time))) {
@@ -96,11 +107,15 @@ export default function Finder() {
       }
     }
     function setFailure() {
-      if (!controller.signal.aborted) setState("error");
+      if (!controller.signal.aborted) {
+        setSites([]);
+        select(undefined);
+        setState("error");
+      }
     }
     void load();
     return () => controller.abort();
-  }, [state]);
+  }, [state, refresh]);
   const about = useRef<HTMLDialogElement>(null);
   const [kinds, setKinds] = useState<Kind[]>(["fountain", "business"]);
   const details = useRef<HTMLHeadingElement>(null);
@@ -128,6 +143,9 @@ export default function Finder() {
     <>
       <header className="flex items-center justify-between">
         <Brand />
+        <a className="register-link" href="/login/register">
+          {t("Volunteer", "Participar")}
+        </a>
         <button className="about" onClick={() => about.current?.showModal()}>
           <Info size={18} />
           {t("About", "Información")}
@@ -406,8 +424,8 @@ export default function Finder() {
               <a href={localized("/about", es)}>
                 {t("Founded by FSSP", "Fundado por FSSP")}
               </a>
-              <a href="/volunteer/apply">
-                {t("Become a volunteer", "Solicitar voluntariado")}
+              <a href="/login/register">
+                {t("Register as a volunteer", "Registrarme como voluntario")}
               </a>
               <a href="/login" className="inline-flex items-center gap-1">
                 <LogIn size={16} />{" "}

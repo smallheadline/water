@@ -1,3 +1,4 @@
+import { pageNumber } from "../../pagination";
 import { administrator } from "../access";
 import { MonthBoard, currentMonth } from "../../volunteer/leaderboard/month";
 import { Submit } from "../../feedback";
@@ -21,11 +22,16 @@ async function update(form: FormData) {
 export default async function Program({
   searchParams,
 }: {
-  searchParams: Promise<{ month?: string; status?: string }>;
+  searchParams: Promise<{
+    month?: string;
+    status?: string;
+    page?: string;
+    final?: string;
+  }>;
 }) {
   const { client } = await administrator();
   const { data } = await client.rpc("routine_days");
-  const { month, status } = await searchParams;
+  const { month, status, page, final } = await searchParams;
   const now = currentMonth();
   return (
     <div className="program">
@@ -37,7 +43,11 @@ export default async function Program({
             : "Check the month, finalization status and settings."}
         </p>
       )}
-      <MonthBoard month={month} />
+      <MonthBoard
+        month={month}
+        page={pageNumber(page)}
+        final={pageNumber(final)}
+      />
       {month && /^\d{4}-\d\d$/.test(month) && month < now && (
         <form action={update}>
           <input type="hidden" name="decision" value="finalize" />

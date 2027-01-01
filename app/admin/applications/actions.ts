@@ -12,6 +12,7 @@ export async function decide(form: FormData) {
     if (decision === "invite")
       status = await sendInvitation(client, target, reason);
     else if (
+      !["suspend", "revoke", "resume"].includes(decision) &&
       !(await client.rpc("staff_decision", { target, decision, reason })).error
     )
       status = "saved";

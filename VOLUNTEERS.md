@@ -1,4 +1,8 @@
-# ARWater volunteer operations · Phase 8B
+# ARWater volunteer operations
+
+See [Phase 9 registration and moderation](PHASE9.md) for the current workflow, required Auth hook, private profile bucket and release gates. Invitations are optional after Phase 9. Use **Manage accounts** for access decisions. The historical setup below remains applicable to the earlier migrations, mail templates, intake digest and optional invitation workflow.
+
+## Phase 8B baseline
 
 Local implementation only. Invitation delivery and recovery require an isolated hosted test before release. Keep applications closed on the production host until the database, mail configuration and administrator staffing are ready.
 
@@ -8,35 +12,9 @@ Local implementation only. Invitation delivery and recovery require an isolated 
 2. In Supabase SQL Editor, review and run [20261228000700_volunteers.sql](supabase/migrations/20261228000700_volunteers.sql) as one transaction. Do this only after authorization. Stop on error. Do not rerun prior migrations. Keep `water_admin` outside exposed schemas. Keep automatic API grants off, RLS on, and registration, anonymous sign-in and manual linking disabled. Keep email confirmations enabled.
 3. Check the number of legacy records against the original roles. Existing role rows, including suspended or revoked access, are preserved. A `legacy` record marks an existing grant, with the migration date, without claiming a quiz pass. No new permissions or points are backfilled. Existing administrators still come from trusted SQL operators. Ordinary new volunteers receive no role until the final training transaction. Never insert volunteer grants manually.
 4. Configure the existing HTTPS site origin and publishable Supabase variables from [the distribution guide](DISTRIBUTION.md). Add a dedicated **server-only** Supabase secret API key named `SUPABASE_INVITATION_SECRET_KEY` to the server's secret store. Use a separate key from the evidence service. Never put it into a public variable, email template or browser. Both Supabase secret keys have broad project privileges and bypass RLS. Separate names aid rotation and attribution only. They do not restrict database privileges. The server adapter uses its secret only for Auth invitations and delivery RPCs. Configure the separate intake token as described below. Audit access and rotate compromised credentials before testing. Keep the evidence service separate. No new client key is required.
-5. Set Auth Site URL to the canonical HTTPS origin without a trailing slash. Allow only the exact intended HTTPS account setup paths under `/login/password` for each environment. The templates below use a fixed page and a code entered manually. The app does not forward incoming redirect targets. Check host, Origin and TLS forwarding, the production Secure HttpOnly cookie and private no-store responses. Prevent body logging at proxies, mail providers and application monitoring.
+5. Set Auth Site URL to the canonical HTTPS origin without a trailing slash. Allow only the exact intended HTTPS account setup paths under `/login/password` for each environment. The current templates use a fixed page and a code entered manually. The app does not forward incoming redirect targets. Check host, Origin and TLS forwarding, the production Secure HttpOnly cookie and private no-store responses. Prevent body logging at proxies, mail providers and application monitoring.
 6. Configure an approved sender and [Supabase custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp). The default sender has recipient and throughput restrictions. Use an existing authorized mail service if available. Configure sender authentication, delivery limits, bounce handling and Auth rate limits. No mail provider is provisioned by this project. Configure Auth email OTP expiry to 900 seconds. Verify both invitation and recovery expiration in staging before release.
-7. Configure the **Invite user** and **Reset password** templates using [Supabase email variables](https://supabase.com/docs/guides/auth/auth-email-templates). Include the one-time code and the matching plain URL. Do not append tokens, names or emails to the URL. Disable click tracking. Test both templates and the code length (6–10 decimal digits). Save the prior templates for rollback. These settings affect the whole Auth project.
-
-For an optional ARWater logo in either email template, use the following HTML once the website serves the [email logo](public/icons/email-logo.png) over public HTTPS. For ordinary email, replace `{{ .SiteURL }}` with the site's full HTTPS origin or attach the PNG directly.
-
-```html
-<img src="{{ .SiteURL }}/icons/email-logo.png" width="76" height="76" alt="ARWater">
-```
-
-**Invite user**
-
-```html
-<p>ARWater volunteer invitation for Fort Smith, Arkansas</p>
-<p>Open <a href="{{ .SiteURL }}/login/password?type=invite">account setup</a> and select New invitation.</p>
-<p>Enter your email and this one-time code and choose a password. Use the code within 15 minutes. Sign in and complete orientation within seven days of the first invitation. A resend does not extend the deadline.</p>
-<p>{{ .Token }}</p>
-<p>Never share this code. Ignore this message if you did not apply.</p>
-```
-
-**Reset password**
-
-```html
-<p>ARWater account access</p>
-<p>Open <a href="{{ .SiteURL }}/login/password?type=recovery">password recovery</a> and enter this one-time code.</p>
-<p>{{ .Token }}</p>
-<p>Use this code within 15 minutes. For a volunteer invitation, complete orientation within seven days of the first invitation. Ignore unexpected requests. Never share the code.</p>
-```
-
+7. Follow [Auth email languages](PHASE9.md#auth-email-languages) for migration 01300, the current localized signup, invite and recovery templates, OTP checks and rollback.
 8. Build and start the Next.js server with the configured variables. Use an authorized preview environment first. After approval, release the reviewed server and static assets together. Verify the volunteer links on the map and sign-in page. Disable the application route at the host if intake must stop, and revoke anonymous execution of the application RPC as a separate authorized database action to stop direct requests.
 9. Roll back UI changes separately from data. The migration creates private tables, adds the pause flag to portal roles and replaces the Phase 6 review wrapper. It leaves historic records intact. Do not drop the new tables on rollback. Use a reviewed forward fix or restore from a verified backup. Sent messages, created Auth users, purged applications and deleted notes cannot be undone by rolling back the website.
 

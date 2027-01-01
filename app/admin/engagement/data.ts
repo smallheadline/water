@@ -1,5 +1,6 @@
 import { administrator } from "../access";
 type Data = {
+  counts: Record<string, number>;
   impact: {
     sources: number;
     available: number;
@@ -40,9 +41,9 @@ type Data = {
   }[];
   schedule: { id: string; name: string; due: string; overdue: boolean }[];
 };
-export async function engagement() {
+export async function engagement(pages: Record<string, number> = {}) {
   const session = await administrator();
-  const { data, error } = await session.client.rpc("admin_engagement");
+  const { data, error } = await session.client.rpc("admin_engagement", pages);
   return (error || !data?.impact ? null : data) as Data | null;
 }
 export function metrics(d: Data) {
@@ -56,10 +57,9 @@ export function metrics(d: Data) {
     Businesses: d.impact.businesses,
     "Completed reinspections": d.impact.visits,
     "Active contributors": d.impact.contributors,
-    "Active volunteer accounts": d.members.filter((m) => m.role === "volunteer")
-      .length,
-    "Leaderboard participants": d.members.filter((m) => m.listed).length,
-    "Overdue public sites": d.schedule.filter((s) => s.overdue).length,
-    "Open reports": d.reports.length,
+    "Active volunteer accounts": d.counts.volunteers,
+    "Leaderboard participants": d.counts.listed,
+    "Overdue public sites": d.counts.overdue,
+    "Open reports": d.counts.reports,
   };
 }

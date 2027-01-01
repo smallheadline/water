@@ -2,6 +2,7 @@ import { readFile, readdir } from "node:fs/promises";
 const files = await readdir(".next/static", { recursive: true });
 if (!files.some((p) => p.endsWith(".js"))) throw Error("Build first");
 const names = [
+  "SUPABASE_COMMUNITY_SECRET_KEY",
   "SUPABASE_INVITATION_SECRET_KEY",
   "SUPABASE_EVIDENCE_SECRET_KEY",
   "ARWATER_INTAKE_TOKEN",

@@ -77,6 +77,10 @@ export default async function Dashboard({
     <>
       <div className="eyebrow">Administration</div>
       <h1>Water access overview</h1>
+      <nav className="period">
+        <a href="/admin/manage">Manage locations</a>
+        <a href="/admin/manage?tab=users">Manage accounts</a>
+      </nav>
       <a href="/admin/engagement">Reports, volunteers and schedule</a>
       {error || !data?.counts ? (
         <div className="board" role="alert">

@@ -181,6 +181,8 @@ try {
     "/admin",
     "/api/admin/evidence/private/1",
     "/api/field",
+    "/api/profile/image",
+    "/login/register",
     "/api/locations",
     "/api/v2/locations",
   ]) {
@@ -195,7 +197,7 @@ try {
   }
   mode = "empty";
   await context.setOffline(false);
-  await page.getByRole("link", { name: "Retry live directory" }).click();
+  await expect(page).toHaveURL(origin + "/directory");
   await expect(page.getByText("No locations listed")).toBeVisible();
   await expect.poll(async () => (await snapshot()).items.length).toBe(0);
   await context.setOffline(true);

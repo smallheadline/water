@@ -54,3 +54,11 @@ export async function endSession(token: string) {
     return false;
   }
 }
+
+export async function eligibleForOrientation(token: string) {
+  const client = serverClient(token);
+  return (
+    (await client.rpc("can_train")).data === true ||
+    typeof (await client.rpc("registration_orientation")).data === "string"
+  );
+}

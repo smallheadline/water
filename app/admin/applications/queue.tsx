@@ -17,7 +17,6 @@ type Application = {
   onboarding_until: string | null;
   history: { action: string; note: string; actor: string; at: string }[];
 };
-type Member = { id: string; handle: string; state: string; training: string };
 const date = (at: string) =>
   new Date(at).toLocaleString("en-US", { timeZone: "America/Chicago" });
 function expired(a: Application) {
@@ -59,10 +58,8 @@ function Change({ id, choices }: { id: string; choices: string[] }) {
 }
 export default function Queue({
   applications,
-  members,
 }: {
   applications: Application[];
-  members: Member[];
 }) {
   const [query, search] = useState(""),
     [filter, change] = useState("all");
@@ -168,24 +165,7 @@ export default function Queue({
           ))}
         </details>
       ))}
-      <h2>Volunteer access</h2>
-      <p>
-        Suspensions can be lifted. Revocations require a database operator to
-        reverse.
-      </p>
-      {members.map((m) => (
-        <details key={m.id}>
-          <summary>
-            {m.handle} · {m.state} · {m.training || "Manual grant"}
-          </summary>
-          {m.state !== "revoked" && (
-            <Change
-              id={m.id}
-              choices={[m.state === "active" ? "suspend" : "resume", "revoke"]}
-            />
-          )}
-        </details>
-      ))}
+      <a href="/admin/manage?tab=users">Manage volunteer access</a>
     </>
   );
 }

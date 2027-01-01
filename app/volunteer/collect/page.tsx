@@ -11,6 +11,11 @@ export default async function Collect({
 }) {
   const session = await fieldSession();
   if (!session) redirect("/login");
+  if (
+    session.role === "volunteer" &&
+    (await session.client.rpc("my_qualification")).data === "pending"
+  )
+    redirect("/volunteer/submissions?status=pending");
   const { reinspect, kind } = await searchParams;
   if (
     reinspect !== undefined &&

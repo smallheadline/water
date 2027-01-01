@@ -36,7 +36,7 @@ export default {
           {
             key: "Content-Security-Policy",
             value:
-              "default-src 'none'; img-src 'self'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+              "default-src 'none'; connect-src 'self'; img-src 'self'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
           },
           { key: "Referrer-Policy", value: "no-referrer" },
         ],

@@ -14,15 +14,18 @@ import { member, localDate, type Summary } from "./member";
 import { progression } from "../../lib/progress";
 import { classification } from "../../lib/water";
 import { schedule } from "./schedule";
+import { fieldSession } from "../../lib/session";
 import { Suspense } from "react";
 import { Skeleton } from "../ui";
 
 export function Avatar({
   username,
   avatar,
+  picture,
 }: {
   username: string;
   avatar: string;
+  picture?: string;
 }) {
   const Icon =
     avatar === "drop"
@@ -34,7 +37,19 @@ export function Avatar({
           : null;
   return (
     <span className="portrait" aria-hidden="true">
-      {Icon ? <Icon /> : username.slice(0, 2).toUpperCase()}
+      {picture ? (
+        <img
+          src={"/api/profile/image?id=" + picture}
+          width={48}
+          height={48}
+          alt=""
+          loading="lazy"
+        />
+      ) : Icon ? (
+        <Icon />
+      ) : (
+        username.slice(0, 2).toUpperCase()
+      )}
     </span>
   );
 }
@@ -178,14 +193,27 @@ async function Opportunities() {
     </div>
   );
 }
-export function VolunteerTools({ admin }: { admin: boolean }) {
+export async function VolunteerTools({ admin }: { admin: boolean }) {
+  const session = await fieldSession();
+  const state = !admin && (await session?.client.rpc("my_qualification"))?.data;
   return (
     <>
+      {state && (
+        <p role="status">
+          {state === "verified"
+            ? "Verified volunteer"
+            : state === "pending"
+              ? "Provisional · Pending observations must be reviewed before you can submit again. Check My submissions."
+              : "Provisional · Submit one observation. After acceptance you can submit more. Up to four attempts per day."}
+        </p>
+      )}
       <nav className="tasks" aria-label="Portal tools">
-        <a href="/volunteer/collect">
-          <ClipboardPlus />
-          New field inspection
-        </a>
+        {state !== "pending" && (
+          <a href="/volunteer/collect">
+            <ClipboardPlus />
+            New field inspection
+          </a>
+        )}
         <a href="/volunteer/submissions">
           <Files />
           My submissions

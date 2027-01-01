@@ -1,3 +1,4 @@
+import { Pagination } from "../../pagination";
 import { redirect } from "next/navigation";
 import { fieldSession } from "../../../lib/session";
 export function currentMonth() {
@@ -15,10 +16,20 @@ type Month = {
   prize: string | null;
   finalized: string | null;
   changed: boolean;
+  total: number;
+  final_total: number;
   final_board: Month["board"] | null;
   board: { rank: number; handle: string; units: number }[];
 };
-export async function MonthBoard({ month }: { month?: string }) {
+export async function MonthBoard({
+  month,
+  page,
+  final,
+}: {
+  month?: string;
+  page: number;
+  final: number;
+}) {
   const user = await fieldSession();
   if (!user) redirect("/login");
   const current = currentMonth();
@@ -26,8 +37,16 @@ export async function MonthBoard({ month }: { month?: string }) {
     month && /^\d{4}-\d\d$/.test(month) && month <= current ? month : current;
   const { data, error } = await user.client.rpc("month_results", {
     period: selected + "-01",
+    p_page: page,
+    p_final_page: final,
   });
   const result: Month | null = error ? null : data;
+  const params = {
+    period: "month",
+    month: selected,
+    page: String(page),
+    final: String(final),
+  };
   return (
     <div className="program">
       <form>
@@ -71,6 +90,13 @@ export async function MonthBoard({ month }: { month?: string }) {
                   #{r.rank} · <b>{r.handle}</b> · {r.units / 2} points
                 </article>
               ))}
+              <Pagination
+                page={final}
+                total={result.final_total}
+                params={params}
+                field="final"
+                label="Finalized results"
+              />
               <h2>Current standings</h2>
               <p>
                 Includes subsequent corrections and eligibility changes. This
@@ -92,6 +118,12 @@ export async function MonthBoard({ month }: { month?: string }) {
               #{r.rank} · <b>{r.handle}</b> · {r.units / 2} points
             </article>
           ))}
+          <Pagination
+            page={page}
+            total={result.total}
+            params={params}
+            label="Current standings"
+          />
         </>
       )}
     </div>
