@@ -1,4 +1,5 @@
 ﻿"use client";
+import "maplibre-gl/dist/maplibre-gl.css";
 import * as maplibre from "maplibre-gl";
 import { useState, useRef, useEffect } from "react";
 import { LocateFixed, Plus, Minus, House } from "lucide-react";

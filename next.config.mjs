@@ -32,6 +32,7 @@ export default {
       {
         source: "/offline.html",
         headers: [
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
           {
             key: "Content-Security-Policy",
             value:

@@ -1,14 +1,12 @@
 "use client";
 import { createContext, useContext, useEffect, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { spanishPath } from "./document-language";
+import { localized } from "../lib/urls";
 import { Globe } from "lucide-react";
 import { Brand } from "./ui";
-import {
-  classification,
-  statuses,
-  overdue,
-  conditions,
-  type Site,
-} from "../lib/water";
+import { publicStatus } from "../lib/listing";
+import { conditions, type Site } from "../lib/water";
 const key = "fs-water-language";
 export function useOffline() {
   const [offline, set] = useState(false);
@@ -24,28 +22,61 @@ export function useOffline() {
   }, []);
   return offline;
 }
-const Language = createContext({ es: false, choose: (_es: boolean) => {} });
+const Language = createContext({
+  alternate: "",
+  es: false,
+  choose: (_es: boolean) => {},
+});
 export function PublicLanguage({ children }: { children: React.ReactNode }) {
-  const [es, set] = useState(false);
+  const path = usePathname();
+  const router = useRouter();
+  const spanish = spanishPath(path);
+  const base = spanish ? path.slice(3) || "/" : path;
+  const routed =
+    base === "/" ||
+    base === "/about" ||
+    base === "/directory" ||
+    base.startsWith("/location/");
+  const [preference, set] = useState(false);
+  const [offlineChoice, setOfflineChoice] = useState<boolean>();
+  const es = routed ? (offlineChoice ?? spanish) : preference;
   useEffect(() => {
+    if (offlineChoice === undefined) return;
+    function reconnect() {
+      setOfflineChoice(undefined);
+      router.replace(localized(base, offlineChoice), { scroll: false });
+    }
+    window.addEventListener("online", reconnect);
+    return () => window.removeEventListener("online", reconnect);
+  }, [offlineChoice, router, base]);
+  useEffect(() => {
+    if (routed) return;
     try {
       set(localStorage.getItem(key) === "es");
     } catch {}
-  }, []);
+  }, [routed]);
   useEffect(() => {
+    if (routed && offlineChoice === undefined) return;
     document.documentElement.lang = es ? "es" : "en";
     return () => {
-      document.documentElement.lang = "en";
+      document.documentElement.lang = spanish ? "es" : "en";
     };
-  }, [es]);
+  }, [es, routed, spanish, offlineChoice]);
   function choose(spanish: boolean) {
-    set(spanish);
     try {
       localStorage.setItem(key, spanish ? "es" : "en");
     } catch {}
+    if (routed) {
+      if (!navigator.onLine) return setOfflineChoice(spanish);
+      router.push(localized(base, spanish), { scroll: false });
+    } else set(spanish);
   }
   return (
-    <Language.Provider value={{ es, choose }}>{children}</Language.Provider>
+    <Language.Provider
+      value={{ es, choose, alternate: routed ? localized(base, !es) : "" }}
+    >
+      {children}
+    </Language.Provider>
   );
 }
 export function useLanguage() {
@@ -69,54 +100,53 @@ export function useLanguage() {
     );
   }
   function status(site: Site) {
-    const label = statuses[classification(site)][es ? 1 : 0];
-    return [
-      label,
-      site.operationalStatus === "seasonal_unavailable" &&
-        !site.seasonalConfirmed &&
-        operation(site),
-      site.nonpotable && t("Do not drink", "No beber"),
-      overdue(site) && t("Reinspection due", "Reinspección pendiente"),
-    ]
-      .filter(Boolean)
-      .join(" · ");
+    return publicStatus(site, es);
   }
   return { es, t, status, operation, locale: es ? "es-US" : "en-US" };
 }
 export function LanguagePicker() {
-  const { es, choose } = useContext(Language);
+  const { es, choose, alternate } = useContext(Language);
   return (
-    <label className="language">
-      <Globe aria-hidden="true" size={17} />
-      <select
-        aria-label="Language / Idioma"
-        value={es ? "es" : "en"}
-        onChange={(e) => choose(e.target.value === "es")}
-      >
-        <option lang="en" value="en">
-          English
-        </option>
-        <option lang="es" value="es">
-          Español
-        </option>
-      </select>
-    </label>
+    <>
+      {alternate && (
+        <noscript>
+          <a className="saved-link" lang={es ? "en" : "es"} href={alternate}>
+            {es ? "English" : "Español"}
+          </a>
+        </noscript>
+      )}
+      <label className="language">
+        <Globe aria-hidden="true" size={17} />
+        <select
+          aria-label="Language / Idioma"
+          value={es ? "es" : "en"}
+          onChange={(e) => choose(e.target.value === "es")}
+        >
+          <option lang="en" value="en">
+            English
+          </option>
+          <option lang="es" value="es">
+            Español
+          </option>
+        </select>
+      </label>
+    </>
   );
 }
 export function PublicHeader() {
-  const { t } = useLanguage();
+  const { t, es } = useLanguage();
   return (
     <>
       <header className="public-header">
-        <a href="/">
+        <a href={localized("/", es)}>
           <Brand />
         </a>
         <LanguagePicker />
       </header>
       <nav className="public-links" aria-label={t("Navigation", "Navegación")}>
-        <a href="/">{t("Map", "Mapa")}</a>
-        <a href="/directory">{t("List view", "Lista")}</a>
-        <a href="/about">{t("About", "Información")}</a>
+        <a href={localized("/", es)}>{t("Map", "Mapa")}</a>
+        <a href={localized("/directory", es)}>{t("List view", "Lista")}</a>
+        <a href={localized("/about", es)}>{t("About", "Información")}</a>
         <a href="/volunteer/apply">
           {t("Become a volunteer", "Solicitar voluntariado")}
         </a>

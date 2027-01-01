@@ -1,4 +1,5 @@
 "use client";
+import { localized } from "../lib/urls";
 import { StatusFilter, useDeadlines } from "./status-filter";
 import type { Filter } from "../lib/water";
 import { useEffect, useMemo, useState, useRef } from "react";
@@ -36,7 +37,7 @@ const WaterMap = dynamic(() => import("./map"), {
   ),
 });
 export default function Finder() {
-  const { t, status, locale } = useLanguage();
+  const { es, t, status, locale } = useLanguage();
   const labels = {
     fountain: t("Fountains", "Fuentes"),
     business: t("Businesses", "Negocios"),
@@ -136,13 +137,21 @@ export default function Finder() {
         <aside>
           <div className="filters">
             <div className="public-bar">
-              <a className="text-mode" href="/directory">
+              <a className="text-mode" href={localized("/directory", es)}>
                 <List size={17} />
                 {t("List view · Low data", "Lista · Menos datos")}
               </a>
               <LanguagePicker />
             </div>
             <h1>{t("Find drinking water", "Buscar agua potable")}</h1>
+            <noscript>
+              <a className="saved-link" href={localized("/directory", es)}>
+                {t(
+                  "Browse water locations without the interactive map",
+                  "Consulta los lugares sin el mapa interactivo",
+                )}
+              </a>
+            </noscript>
             {offline && (
               <div className="offline-alert" role="status">
                 <strong>
@@ -157,7 +166,7 @@ export default function Finder() {
                     {new Date(synced).toLocaleString(locale)}
                   </p>
                 )}
-                <a href="/offline.html">
+                <a href={t("/offline.html#en", "/offline.html#es")}>
                   {t("Open saved text directory", "Abrir directorio guardado")}
                 </a>
               </div>
@@ -225,7 +234,10 @@ export default function Finder() {
               <div role="alert">
                 <h2>{t("Locations unavailable", "Lugares no disponibles")}</h2>
                 {!offline && (
-                  <a className="saved-link" href="/offline.html">
+                  <a
+                    className="saved-link"
+                    href={t("/offline.html#en", "/offline.html#es")}
+                  >
                     {t(
                       "Check saved text directory",
                       "Consultar el directorio guardado",
@@ -357,15 +369,43 @@ export default function Finder() {
             )}
           </section>
           <footer>
+            <section className="map-guide">
+              <h2>
+                {t(
+                  "Water access in Fort Smith, Arkansas",
+                  "Acceso al agua en Fort Smith, Arkansas",
+                )}
+              </h2>
+              <p>
+                {t(
+                  "ARWater lists public drinking fountains and businesses offering free water bottle refills without a purchase. Fort Smith Students for Progress runs this independent directory. ARWater does not handle utility accounts or water bills.",
+                  "ARWater incluye fuentes públicas y negocios donde puedes rellenar tu botella gratis sin comprar nada. Fort Smith Students for Progress gestiona este directorio independiente. ARWater no gestiona cuentas ni facturas del servicio de agua.",
+                )}
+              </p>
+              <p>
+                {t(
+                  "Volunteers check sites in person. Administrators review the evidence. “Available” means a recent inspection confirmed the source was working and the water was potable. “Seasonally unavailable” marks a confirmed closure. “Out of service” means a malfunction. “Unconfirmed” includes overdue checks and suspected closures.",
+                  "El voluntariado visita cada lugar y la administración revisa las pruebas. Solo Disponible indica que en la última inspección se confirmó el suministro de agua potable. Los cierres de temporada están confirmados. Fuera de servicio indica una avería. Sin confirmar incluye revisiones vencidas y posibles cierres.",
+                )}
+              </p>
+              <a className="saved-link" href={localized("/about", es)}>
+                {t("Verification and reporting", "Verificación e informes")}
+              </a>
+            </section>
             {!offline && <Impact key={tick} />}
             <div className="water-tools">
               <Installation saved={saved} />
-              <a className="saved-link" href="/offline.html">
+              <a
+                className="saved-link"
+                href={t("/offline.html#en", "/offline.html#es")}
+              >
                 {t("Saved directory", "Directorio guardado")}
               </a>
             </div>
             <div className="credit">
-              <a href="/about">{t("Founded by FSSP", "Fundado por FSSP")}</a>
+              <a href={localized("/about", es)}>
+                {t("Founded by FSSP", "Fundado por FSSP")}
+              </a>
               <a href="/volunteer/apply">
                 {t("Become a volunteer", "Solicitar voluntariado")}
               </a>
@@ -409,7 +449,7 @@ export default function Finder() {
             "Fort Smith Students for Progress (FSSP) fundó ARWater con el proyecto Fort Smith Water Access Project. El directorio cubre Fort Smith, Arkansas.",
           )}
         </p>
-        <a href="/about" className="saved-link">
+        <a href={localized("/about", es)} className="saved-link">
           {t(
             "Verification, privacy and business participation →",
             "Verificación, privacidad y participación de negocios →",

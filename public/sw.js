@@ -1,6 +1,6 @@
 // The directory data lives separately in fs-water-directory-v2 (see lib/offline.ts).
 // npm run build fingerprints the worker and all public shell inputs.
-const shell = "fs-water-shell-1f041ab6b1b72dc4";
+const shell = "fs-water-shell-6fe917aa4681ea87";
 const files = [
   "/offline.html",
   "/offline.css",
@@ -86,7 +86,7 @@ self.addEventListener("fetch", (event) => {
   // Never save a navigation, Next.js payload, authenticated resource or tile.
   if (
     request.mode === "navigate" &&
-    ["/", "/directory"].includes(url.pathname)
+    ["/", "/directory", "/es", "/es/directory"].includes(url.pathname)
   ) {
     event.respondWith(home(request));
   } else if (files.includes(url.pathname)) {

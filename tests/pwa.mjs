@@ -138,6 +138,12 @@ try {
   expect(await snapshot()).toEqual(data);
   await context.setOffline(true);
   await expect(page.locator(".offline-alert")).toBeVisible();
+  await page.goto("/es/directory");
+  await expect(page.locator("#refresh")).toHaveAttribute(
+    "href",
+    "/es/directory",
+  );
+  await expect(page.locator("#sync")).toContainText("Última actualización");
   await page.goto("/directory");
   await expect(page.locator("#refresh")).toHaveAttribute("href", "/directory");
   await expect(page.locator("#sync")).toContainText("Last synced");

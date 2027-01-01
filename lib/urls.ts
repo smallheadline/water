@@ -19,3 +19,15 @@ export const origin = productionOrigin(process.env.NEXT_PUBLIC_SITE_URL);
 export function locationPath(id: string) {
   return "/location/" + encodeURIComponent(id);
 }
+
+export function localized(path: string, es: boolean) {
+  return es ? (path === "/" ? "/es" : "/es" + path) : path;
+}
+
+export function languageUrls(base: string, path: string) {
+  return {
+    en: base + path,
+    es: base + localized(path, true),
+    "x-default": base + path,
+  };
+}

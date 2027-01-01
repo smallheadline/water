@@ -1,4 +1,4 @@
-import "maplibre-gl/dist/maplibre-gl.css";
+import { DocumentLanguage } from "./document-language";
 import "./globals.css";
 import "./engagement.css";
 import { NavigationFeedback } from "./feedback";
@@ -20,16 +20,16 @@ export const metadata: Metadata = {
       type: "image/png",
     })),
   },
-  title: "Free Drinking Water in Fort Smith, Arkansas | ARWater",
-description: "Find public drinking fountains and free water refill locations in Fort Smith, Arkansas. Explore verified locations, availability, hours and accessibility.",
+  title: "ARWater",
+  robots: { index: false, follow: false },
 };
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <DocumentLanguage>
       <body>
         <NavigationFeedback />
         {children}
       </body>
-    </html>
+    </DocumentLanguage>
   );
 }

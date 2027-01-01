@@ -2,6 +2,7 @@
   "name": "fort-smith-water",
   "private": true,
   "scripts": {
+    "indexnow": "node --env-file-if-exists=.env.local scripts/indexnow.mjs",
     "evidence:cleanup": "node --env-file=.env.local scripts/cleanup.mjs",
     "dev": "next dev --webpack",
     "prebuild": "node scripts/version-worker.mjs",

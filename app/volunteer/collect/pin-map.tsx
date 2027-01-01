@@ -1,4 +1,5 @@
 "use client";
+import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useRef, useState } from "react";
 import * as gl from "maplibre-gl";
 import type { Pin } from "../../../lib/inspection";

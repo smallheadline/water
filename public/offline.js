@@ -1,22 +1,31 @@
 // Runs independently of the Next.js runtime. Never send a search or fetch a map.
 const element = (id) => document.getElementById(id);
-if (location.pathname === "/directory") element("refresh").href = "/directory";
+
 const language = element("language");
 try {
   if (localStorage.getItem("fs-water-language") === "es") language.value = "es";
 } catch {
   language.value = location.hash === "#es" ? "es" : "en";
 }
+if (location.pathname.startsWith("/es")) language.value = "es";
+if (["#en", "#es"].includes(location.hash))
+  language.value = location.hash.slice(1);
 const es = language.value === "es";
+const directory = location.pathname.endsWith("/directory");
+element("refresh").href = directory
+  ? es
+    ? "/es/directory"
+    : "/directory"
+  : es
+    ? "/es"
+    : "/";
 const t = (en, spanish) => (es ? spanish : en);
 language.addEventListener("change", () => {
   try {
     localStorage.setItem("fs-water-language", language.value);
-    location.reload();
-  } catch {
-    location.hash = language.value;
-    location.reload();
-  }
+  } catch {}
+  location.hash = language.value;
+  location.reload();
 });
 if (es) {
   document.documentElement.lang = "es";

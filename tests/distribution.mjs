@@ -37,7 +37,12 @@ export async function distribution(browser, origin, id, unpublish) {
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
-  const path = "/location/" + id;
+  const path = "/es/location/" + id;
+  await expect(page).toHaveURL(origin + "/es/directory");
+  await expect(page.locator("article a.saved-link")).toHaveAttribute(
+    "href",
+    path,
+  );
   await page.goto(path + "?secret=ignored");
   await expect(page.locator("html")).toHaveAttribute("lang", "es");
   await expect(page.locator("article")).toContainText("Original text");
@@ -105,7 +110,7 @@ export async function distribution(browser, origin, id, unpublish) {
   await page.locator(".problem summary").click();
   await page.getByRole("button", { name: "Enviar informe" }).click();
   await expect(page.locator(".problem")).toContainText("pendiente de revisión");
-  await page.goto("/about");
+  await page.goto("/es/about");
   await expect(page.locator("article")).toContainText("Negocios participantes");
   unpublish();
   expect(await (await page.request.get("/sitemap.xml")).text()).not.toContain(

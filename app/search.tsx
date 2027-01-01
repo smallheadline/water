@@ -157,7 +157,10 @@ export function SearchBox({
           <a href="https://www.openstreetmap.org/copyright" rel="noreferrer">
             OpenStreetMap
           </a>{" "}
-          · <a href="/about#privacy">{t("Privacy", "Privacidad")}</a>
+          ·{" "}
+          <a href={es ? "/es/about#privacy" : "/about#privacy"}>
+            {t("Privacy", "Privacidad")}
+          </a>
         </small>
       </form>
       {message && <p role="status">{message}</p>}

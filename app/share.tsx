@@ -2,13 +2,13 @@
 import { useState } from "react";
 import { Share2, QrCode } from "lucide-react";
 import { useLanguage } from "./language";
-import { origin, locationPath } from "../lib/urls";
+import { origin, localized, locationPath } from "../lib/urls";
 export function Share({ id }: { id: string }) {
-  const { t } = useLanguage();
+  const { t, es } = useLanguage();
   const [manual, setManual] = useState("");
   const [message, set] = useState("");
   const [busy, wait] = useState(false);
-  const path = locationPath(id);
+  const path = localized(locationPath(id), es);
   const url = () => new URL(path, origin ?? location.origin).href;
   async function share() {
     set("");

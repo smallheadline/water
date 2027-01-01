@@ -553,6 +553,7 @@ const child = spawn(
       NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:" + mock.address().port,
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: key,
       SUPABASE_EVIDENCE_SECRET_KEY: secret,
+      INDEXNOW_KEY: "a1".repeat(16),
       SUPABASE_INVITATION_SECRET_KEY: invitationKey,
       ARWATER_INTAKE_TOKEN: intakeToken,
       NEXT_TELEMETRY_DISABLED: "1",
@@ -610,6 +611,10 @@ try {
       await fetch(origin + "/api/v2/locations")
     ).json();
     expect(infrastructure[0].classification).toBe("broken");
+    const { crawl } = await import("./crawl.mjs");
+    await crawl(browser, origin, locationID, (value) => {
+      publicFixture = value;
+    });
     const { distribution } = await import("./distribution.mjs");
     await distribution(browser, origin, locationID, () => {
       publicFixture = false;

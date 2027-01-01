@@ -2,6 +2,7 @@
 import { useDeadlines } from "./status-filter";
 import { classification, type Site } from "../lib/water";
 import { useLanguage, PublicHeader, useOffline } from "./language";
+import { localized, locationPath } from "../lib/urls";
 import { Share } from "./share";
 import { Report } from "./report";
 export function Directions({ site }: { site: Site }) {
@@ -86,7 +87,13 @@ export function SiteDetails({
         <Directions site={site} />
       )}
       {compact ? (
-        <a className="saved-link" href={"/location/" + site.id}>
+        <a
+          className="saved-link"
+          aria-label={
+            t("Details and reports for ", "Detalles e informes de ") + site.name
+          }
+          href={localized(locationPath(site.id), es)}
+        >
           {t("Details and reports", "Detalles e informes")}
         </a>
       ) : (
@@ -127,7 +134,7 @@ export function PublicSite({ site }: { site?: Site }) {
             </p>
           </article>
         )}
-        <a className="saved-link" href="/directory">
+        <a className="saved-link" href={t("/directory", "/es/directory")}>
           {t("All locations", "Todos los lugares")}
         </a>
       </div>

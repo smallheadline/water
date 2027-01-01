@@ -35,7 +35,18 @@ export default function TextDirectory({
     <>
       <PublicHeader />
       <div className="reading" role="main">
-        <h1>{t("Find drinking water", "Buscar agua potable")}</h1>
+        <h1>
+          {t(
+            "Water directory for Fort Smith",
+            "Directorio de agua de Fort Smith",
+          )}
+        </h1>
+        <p>
+          {t(
+            "Check availability before setting out. Choose “Available” for free drinking water confirmed at a recent inspection.",
+            "Consulta la disponibilidad antes de salir. Solo los lugares marcados como Disponible tenían agua potable gratuita en la última inspección vigente.",
+          )}
+        </p>
         {offline && sites && (
           <p role="status" className="offline-alert">
             {t(
@@ -45,7 +56,10 @@ export default function TextDirectory({
             {new Date(syncedAt).toLocaleString(locale)}
           </p>
         )}
-        <a href="/offline.html" className="saved-link">
+        <a
+          href={t("/offline.html#en", "/offline.html#es")}
+          className="saved-link"
+        >
           {t("Saved directory", "Directorio guardado")}
         </a>
         <Installation saved={sites ? saved : false} />

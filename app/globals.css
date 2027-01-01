@@ -1155,3 +1155,34 @@ a[href]:active {
   height: 42px;
   width: 42px;
 }
+
+.map-guide {
+  font-size: 14px;
+  line-height: 1.5;
+  padding-block: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.map-guide h2 {
+  font-size: 16px;
+}
+.map-guide p {
+  margin-block: 6px;
+}
+@media (scripting: none) {
+  .public-bar .language,
+  .public-header .language,
+  .filters .lookup,
+  .filters [role="group"],
+  .filters .water-filter,
+  .reading .lookup,
+  .reading .water-filter,
+  .site-details .problem,
+  .sharing > div,
+  main .results,
+  main .map-loading,
+  header > button.about,
+  .water-tools,
+  .reading .installation {
+    display: none;
+  }
+}
